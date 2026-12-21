@@ -2,6 +2,7 @@
 
 # dependencies
 /node_modules
+/client/node_modules
 /server/node_modules
 /.pnp
 .pnp.*
@@ -16,7 +17,9 @@
 
 # next.js
 /.next/
+/client/.next/
 /out/
+/client/out/
 
 # production
 /build
@@ -39,6 +42,7 @@ yarn-error.log*
 
 # vercel
 .vercel
+/client/.vercel
 
 # typescript
 *.tsbuildinfo

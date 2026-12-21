@@ -1,45 +1,17 @@
 {
-  "name": "ecowaste-client",
+  "name": "eco-collect",
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev:client": "npm --prefix client run dev",
     "dev:server": "npm --prefix server run dev",
-    "build": "next build",
+    "build:client": "npm --prefix client run build",
     "build:server": "npm --prefix server run build",
-    "start": "next start",
-    "lint": "eslint",
+    "start:client": "npm --prefix client run start",
+    "start:server": "npm --prefix server run start",
+    "lint:client": "npm --prefix client run lint",
     "lint:server": "npm --prefix server run lint",
+    "typecheck:client": "npm --prefix client run typecheck",
     "typecheck:server": "npm --prefix server run typecheck"
-  },
-  "dependencies": {
-    "@base-ui/react": "^1.10.0",
-    "@hookform/resolvers": "^7.0.24",
-    "@tanstack/react-query": "^5.108.9",
-    "axios": "^1.22.0",
-    "better-auth": "^1.7.31",
-    "class-variance-authority": "^0.7.1",
-    "cn": "^0.5.2",
-    "framer-motion": "^15.0.3",
-    "lucide-react": "^1.94.0",
-    "next": "16.5.3",
-    "react": "19.3.1",
-    "react-dom": "19.3.1",
-    "react-hook-form": "^7.94.0",
-    "react-hot-toast": "^2.6.1",
-    "recharts": "^3.11.3",
-    "shadcn": "^4.24.1",
-    "tw-animate-css": "^1.5.0",
-    "zod": "^4.6.7"
-  },
-  "devDependencies": {
-    "@tailwindcss/turbopack": "4.3.3",
-    "@types/node": "^20",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
-    "eslint": "^10",
-    "eslint-config-next": "16.5.3",
-    "tailwindcss": "4.3.3",
-    "typescript": "^5"
   }
 }
