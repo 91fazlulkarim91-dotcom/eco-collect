@@ -1,7 +1,7 @@
 import type { RequestHandler } from "express";
 import { AppError } from "../utils/app-error.js";
 import type { BetterAuthInstance } from "../modules/auth/auth.js";
-import { isUserRole } from "../modules/users/user-role.js";
+import { isUserRole, userRoleSchema } from "../modules/users/user-role.js";
 
 export function authenticate(auth: BetterAuthInstance): RequestHandler {
   return async (request, _response, next) => {
@@ -12,8 +12,7 @@ export function authenticate(auth: BetterAuthInstance): RequestHandler {
       return;
     }
 
-    const result = await auth.api.verifyJWT({ body: { token } });
-    const payload = result.payload;
+    const { payload } = await auth.api.verifyJWT({ body: { token } });
 
     if (
       !payload ||
@@ -24,9 +23,32 @@ export function authenticate(auth: BetterAuthInstance): RequestHandler {
       return;
     }
 
+    const user = await (await auth.$context).internalAdapter.findUserById(
+      payload.sub,
+    );
+
+    if (!user) {
+      next(new AppError(401, "UNAUTHENTICATED", "The bearer token is invalid."));
+      return;
+    }
+
+    if ("isActive" in user && user.isActive === false) {
+      next(new AppError(403, "ACCOUNT_DEACTIVATED", "This account is deactivated."));
+      return;
+    }
+
+    const currentRole = userRoleSchema.safeParse(
+      "role" in user ? user.role : undefined,
+    );
+
+    if (!currentRole.success || currentRole.data !== payload.role) {
+      next(new AppError(401, "UNAUTHENTICATED", "The bearer token is invalid."));
+      return;
+    }
+
     request.authUser = {
-      id: payload.sub,
-      role: payload.role,
+      id: user.id,
+      role: currentRole.data,
     };
 
     next();

@@ -1,0 +1,243 @@
+"use client";
+
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import {
+  ArrowUpRight,
+  ChevronDown,
+  Leaf,
+  LogOut,
+  Menu,
+  UserRound,
+  X,
+} from "lucide-react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useState } from "react";
+import { authClient } from "@/lib/auth-client";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
+const links = [
+  { label: "Home", href: "/" },
+  { label: "About Us", href: "/about" },
+  { label: "Services", href: "/services" },
+  { label: "Categories", href: "/waste-categories" },
+];
+
+function Brand() {
+  return (
+    <Link
+      href="/"
+      aria-label="EcoCollect home"
+      className="inline-flex items-center gap-2.5 rounded-lg outline-none focus-visible:ring-4 focus-visible:ring-emerald/20"
+    >
+      <span className="grid size-9 place-items-center rounded-xl bg-primary text-primary-foreground">
+        <Leaf aria-hidden="true" className="size-5" />
+      </span>
+      <span className="text-[17px] font-bold tracking-tight text-foreground">
+        eco<span className="text-emerald">collect</span>
+      </span>
+    </Link>
+  );
+}
+
+function AccountMenu({
+  name,
+  email,
+  onSignOut,
+}: {
+  name: string;
+  email: string;
+  onSignOut: () => void;
+}) {
+  return (
+    <details className="group relative">
+      <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-xl px-3 text-sm font-medium text-foreground outline-none transition hover:bg-secondary focus-visible:ring-4 focus-visible:ring-ring/20 [&::-webkit-details-marker]:hidden">
+        <span className="grid size-7 place-items-center rounded-full bg-moss text-primary">
+          <UserRound aria-hidden="true" className="size-4" />
+        </span>
+        <span className="max-w-28 truncate">{name}</span>
+        <ChevronDown
+          aria-hidden="true"
+          className="size-4 text-muted-foreground transition group-open:rotate-180"
+        />
+      </summary>
+      <div className="absolute right-0 top-full z-50 mt-2 w-60 rounded-2xl border border-border bg-card p-2 shadow-xl">
+        <div className="border-b border-border px-3 py-2.5">
+          <p className="truncate text-sm font-semibold text-foreground">{name}</p>
+          <p className="truncate text-xs text-muted-foreground">{email}</p>
+        </div>
+        <Link
+          href="/dashboard"
+          className="mt-1 flex min-h-10 items-center rounded-xl px-3 text-sm text-foreground transition hover:bg-muted"
+        >
+          Dashboard
+        </Link>
+        <Link
+          href="/profile"
+          className="flex min-h-10 items-center rounded-xl px-3 text-sm text-foreground transition hover:bg-muted"
+        >
+          Profile
+        </Link>
+        <button
+          type="button"
+          onClick={onSignOut}
+          className="flex min-h-10 w-full items-center gap-2 rounded-xl px-3 text-left text-sm text-muted-foreground transition hover:bg-red-50 hover:text-red-700"
+        >
+          <LogOut aria-hidden="true" className="size-4" />
+          Sign out
+        </button>
+      </div>
+    </details>
+  );
+}
+
+function Navbar() {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [authError, setAuthError] = useState("");
+  const pathname = usePathname();
+  const router = useRouter();
+  const reduceMotion = useReducedMotion();
+  const { data: session, isPending } = authClient.useSession();
+  const transition = reduceMotion ? { duration: 0 } : { duration: 0.2 };
+  const user = session?.user;
+
+  async function handleSignOut() {
+    setAuthError("");
+
+    try {
+      const { error } = await authClient.signOut();
+      if (error) {
+        setAuthError("We couldn’t sign you out. Please try again.");
+        return;
+      }
+
+      setMenuOpen(false);
+      router.refresh();
+    } catch {
+      setAuthError("We couldn’t sign you out. Please try again.");
+    }
+  }
+
+  function closeMenu() {
+    setMenuOpen(false);
+  }
+
+  return (
+    <header className="sticky top-0 z-40 border-b border-border/80 bg-background/95 backdrop-blur-xl">
+      <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <Brand />
+        <nav aria-label="Main navigation" className="hidden items-center gap-7 md:flex">
+          {links.map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              aria-current={pathname === link.href ? "page" : undefined}
+              className={cn(
+                "text-sm font-medium transition-colors hover:text-primary",
+                pathname === link.href ? "text-primary" : "text-muted-foreground",
+              )}
+            >
+              {link.label}
+            </Link>
+          ))}
+        </nav>
+        <div className="hidden items-center gap-2 md:flex">
+          {isPending ? (
+            <span aria-label="Checking your account" className="h-9 w-28 animate-pulse rounded-xl bg-muted" />
+          ) : user ? (
+            <AccountMenu
+              name={user.name || "Your account"}
+              email={user.email}
+              onSignOut={() => void handleSignOut()}
+            />
+          ) : (
+            <>
+              <ButtonLink href="/login" variant="ghost" size="sm">
+                Login
+              </ButtonLink>
+              <ButtonLink href="/register" size="sm">
+                Register
+                <ArrowUpRight aria-hidden="true" />
+              </ButtonLink>
+            </>
+          )}
+        </div>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
+          aria-expanded={menuOpen}
+          aria-controls="mobile-navigation"
+          className="md:hidden"
+          onClick={() => setMenuOpen((open) => !open)}
+        >
+          {menuOpen ? <X /> : <Menu />}
+        </Button>
+      </div>
+      {authError ? (
+        <p role="status" className="mx-auto max-w-7xl px-4 pb-2 text-xs text-destructive sm:px-6 lg:px-8">
+          {authError}
+        </p>
+      ) : null}
+      <AnimatePresence initial={false}>
+        {menuOpen ? (
+          <motion.nav
+            id="mobile-navigation"
+            aria-label="Mobile navigation"
+            initial={reduceMotion ? false : { opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={transition}
+            className="overflow-hidden border-t border-border bg-background md:hidden"
+          >
+            <div className="mx-auto grid max-w-7xl gap-1 px-4 py-3 sm:px-6">
+              {links.map((link) => (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  onClick={closeMenu}
+                  aria-current={pathname === link.href ? "page" : undefined}
+                  className={cn(
+                    "rounded-xl px-3 py-3 text-sm font-medium transition-colors hover:bg-secondary",
+                    pathname === link.href ? "text-primary" : "text-foreground",
+                  )}
+                >
+                  {link.label}
+                </Link>
+              ))}
+              {isPending ? (
+                <span aria-label="Checking your account" className="m-2 h-10 animate-pulse rounded-xl bg-muted" />
+              ) : user ? (
+                <>
+                  <Link href="/dashboard" onClick={closeMenu} className="rounded-xl px-3 py-3 text-sm font-medium hover:bg-secondary">
+                    Dashboard
+                  </Link>
+                  <Link href="/profile" onClick={closeMenu} className="rounded-xl px-3 py-3 text-sm font-medium hover:bg-secondary">
+                    Profile
+                  </Link>
+                  <Button type="button" variant="outline" onClick={() => void handleSignOut()}>
+                    <LogOut aria-hidden="true" />
+                    Sign out
+                  </Button>
+                </>
+              ) : (
+                <div className="grid grid-cols-2 gap-2 pt-2">
+                  <ButtonLink href="/login" variant="outline" onClick={closeMenu}>
+                    Login
+                  </ButtonLink>
+                  <ButtonLink href="/register" onClick={closeMenu}>
+                    Register
+                  </ButtonLink>
+                </div>
+              )}
+            </div>
+          </motion.nav>
+        ) : null}
+      </AnimatePresence>
+    </header>
+  );
+}
+
+export { Brand, Navbar };

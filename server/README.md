@@ -20,7 +20,8 @@ Copy-Item server\.env.example server\.env
 ```
 
 Edit `server/.env` and set the required Atlas connection string and a unique
-Better Auth secret. Generate a secret with:
+Better Auth secret, plus a Google OAuth client ID and secret. Generate a secret
+with:
 
 ```powershell
 node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
@@ -40,7 +41,34 @@ database or authentication provider.
 | `MONGODB_URI` | Yes | Atlas connection URI beginning with `mongodb+srv://` or `mongodb://`. Keep Atlas credentials in this ignored `.env` file. |
 | `BETTER_AUTH_URL` | Yes | Public base URL of this API, such as `http://localhost:4000`; use HTTPS in production. |
 | `BETTER_AUTH_SECRET` | Yes | Private Better Auth signing/encryption secret of at least 32 characters. Generate a unique value; do not commit it. |
+| `GOOGLE_CLIENT_ID` | Yes | OAuth client ID from the Google Cloud project. |
+| `GOOGLE_CLIENT_SECRET` | Yes | Private OAuth client secret from Google Cloud; never expose it to the client. |
 | `JWT_AUDIENCE` | No | Expected audience for API JWTs; defaults to `ecocollect-api`. Keep it consistent across token issuance and verification. |
+| `GEMINI_API_KEY` | No | Enables the authenticated AI assistant. Without it, `/api/v1/ai/chat` returns `503`. |
+| `GEMINI_MODEL` | No | Gemini model name; defaults to `gemini-2.5-flash`. |
+
+Configure this callback URL in Google Cloud, replacing the host in production:
+`http://localhost:4000/api/auth/callback/google`.
+
+## Initial administrator
+
+The initial ADMIN is created only by a local CLI command, never public
+registration. Run the server once with the temporary bootstrap values below.
+The password is read without echoing it to the terminal:
+
+```powershell
+$env:INITIAL_ADMIN_NAME = "EcoCollect Administrator"
+$env:INITIAL_ADMIN_EMAIL = "admin@example.com"
+$securePassword = Read-Host "Initial admin password" -AsSecureString
+$env:INITIAL_ADMIN_PASSWORD = [System.Net.NetworkCredential]::new("", $securePassword).Password
+npm run bootstrap:admin
+Remove-Item Env:INITIAL_ADMIN_NAME, Env:INITIAL_ADMIN_EMAIL, Env:INITIAL_ADMIN_PASSWORD
+```
+
+Use a unique password of at least 12 characters. The command atomically claims
+the one-time bootstrap lock and refuses to create another ADMIN after one
+already exists. A successful lock is retained in MongoDB; remove it only after
+manually verifying the administrator account and database state.
 
 ## Run
 
@@ -81,14 +109,43 @@ npm start
 - `GET /api/health` reports API and MongoDB readiness (`200` when connected,
   `503` otherwise).
 - Better Auth handles sign-up/sign-in under `/api/auth/*`, using its MongoDB
-  adapter and signed JWT plugin.
+  adapter, Google OAuth provider, and signed JWT plugin. Public accounts are
+  always assigned `CUSTOMER`; clients cannot set or change roles.
+- `GET /api/auth/token` issues a short-lived JWT from the current Better Auth
+  session. The client sends it as `Authorization: Bearer <token>` to protected
+  Express endpoints.
 - `GET /api/v1/users/me` is private and requires a valid Better Auth JWT in
-  `Authorization: Bearer <token>`.
-- New accounts receive the server-controlled `CUSTOMER` role. Better Auth
-  excludes the role field from client input. Only the exact roles `ADMIN`,
-  `OPERATOR`, and `CUSTOMER` are accepted in verified JWT claims.
-- `authorizeRoles(...)` is available for role-gated routes. No elevated-role
-  provisioning or business workflows are implemented in this foundation.
+  `Authorization: Bearer <token>`. JWT signature, issuer, audience, and expiry
+  are checked by Better Auth; the user's current role is loaded from MongoDB on
+  each request.
+- `POST /api/v1/users/operators` requires an ADMIN bearer token and creates
+  only an OPERATOR account. The initial ADMIN is provisioned by the one-time
+  CLI setup above.
+- Customers can only access their own requests, payments, recycling history,
+  and notifications. Operators can only access requests assigned to them.
+- Request creation snapshots the category name, unit, and unit price; inactive
+  categories and areas cannot be selected. A pending invoice and notification
+  are created atomically with the request.
+- Cancelling a request voids its still-pending invoice; payment and request
+  status histories are retained.
+- Payment records are invoices/reconciliation records only. This backend does
+  not initiate SSLCommerz or card charges. ADMIN status updates must reflect a
+  verified external payment outcome.
+- The AI endpoint is authenticated and uses Gemini only when configured. Chat
+  messages are not persisted.
+- MongoDB transactions are used for workflows that write related request,
+  payment, recycling, and notification records. Use Atlas or another
+  replica-set deployment.
+- Frontend routes redirect authenticated users to `/dashboard`,
+  `/operator/dashboard`, or `/admin/dashboard` according to the verified
+  `/users/me` response. Role guards are a UI boundary; Express authorization
+  remains authoritative.
+- Admin routes include a live-data overview, category, operator, and area
+  management, and request review/assignment. The dashboard aggregates MongoDB
+  records; its totals use paid invoices and KG-based completed requests.
+- Admin request assignment checks active operator status and is limited to
+  requests before collection starts. Rejection records a reason, cancels a
+  pending invoice, and notifies the customer.
 - Zod request validation, CORS, JSON parsing, not-found handling, and
   centralized error responses are configured.
 
@@ -102,8 +159,8 @@ src/
 ├── middleware/              # Authentication, authorization, validation, errors
 ├── modules/
 │   ├── auth/                 # Better Auth configuration
-│   ├── users/                # Role definitions and current-user logic
-│   ├── categories/           # Reserved for a later stage
+│   ├── users/                # Roles, operator provisioning, current user
+│   ├── categories/           # Public active-category read endpoint
 │   ├── areas/
 │   ├── requests/
 │   ├── payments/
@@ -111,16 +168,16 @@ src/
 │   ├── notifications/
 │   └── ai/
 ├── routes/                   # HTTP route registration
+├── scripts/                  # One-time initial ADMIN bootstrap
 ├── utils/                    # Shared API errors
 ├── types/                   # Express request/locals extensions
 ├── app.ts
 └── server.ts
 ```
 
-The non-auth business modules are placeholders only. Add each as a focused
-module with routes, controllers, services, models, and validations when that
-feature is implemented. Better Auth owns the persisted auth user model; a
-parallel Mongoose user collection is intentionally not created.
+Better Auth owns the persisted auth user model; a parallel Mongoose user
+collection is intentionally not created. Endpoint definitions and example
+requests/responses are documented in [API.md](./API.md).
 
 ## Checks
 
@@ -128,4 +185,5 @@ parallel Mongoose user collection is intentionally not created.
 npm --prefix server run build
 npm --prefix server run lint
 npm --prefix server run typecheck
+npm --prefix server test
 ```

@@ -2,6 +2,7 @@ import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { jwt } from "better-auth/plugins";
 import type { Db, MongoClient } from "mongodb";
+import { z } from "zod";
 import { env } from "../../config/env.js";
 import { isUserRole, userRoleSchema } from "../users/user-role.js";
 
@@ -14,6 +15,12 @@ export function createAuth(database: Db, client: MongoClient) {
     emailAndPassword: {
       enabled: true,
     },
+    socialProviders: {
+      google: {
+        clientId: env.googleClientId,
+        clientSecret: env.googleClientSecret,
+      },
+    },
     user: {
       additionalFields: {
         role: {
@@ -24,6 +31,32 @@ export function createAuth(database: Db, client: MongoClient) {
           validator: {
             output: userRoleSchema,
           },
+        },
+        isActive: {
+          type: "boolean",
+          required: false,
+          defaultValue: true,
+          input: false,
+          validator: {
+            output: z.boolean().optional(),
+          },
+        },
+        phone: {
+          type: "string",
+          required: false,
+          validator: {
+            input: z.string().trim().min(7).max(30).optional(),
+            output: z.string().optional(),
+          },
+        },
+      },
+    },
+    databaseHooks: {
+      user: {
+        create: {
+          before: async (user) => ({
+            data: { ...user, role: "CUSTOMER", isActive: true },
+          }),
         },
       },
     },

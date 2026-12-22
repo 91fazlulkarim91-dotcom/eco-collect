@@ -17,7 +17,44 @@ const environmentSchema = z.object({
     ),
   BETTER_AUTH_URL: z.string().url(),
   BETTER_AUTH_SECRET: z.string().min(32),
+  GOOGLE_CLIENT_ID: z.string().min(1),
+  GOOGLE_CLIENT_SECRET: z.string().min(1),
   JWT_AUDIENCE: z.string().min(1).default("ecocollect-api"),
+  GEMINI_API_KEY: z
+    .string()
+    .trim()
+    .transform((value) => (value === "" ? undefined : value))
+    .optional(),
+  GEMINI_MODEL: z
+    .string()
+    .regex(/^[A-Za-z0-9._-]+$/)
+    .default("gemini-2.5-flash"),
+  CLOUDINARY_CLOUD_NAME: z.string().trim().optional().transform((value) => value || undefined),
+  CLOUDINARY_API_KEY: z.string().trim().optional().transform((value) => value || undefined),
+  CLOUDINARY_API_SECRET: z.string().trim().optional().transform((value) => value || undefined),
+}).superRefine((value, context) => {
+  const cloudinaryValues = [
+    value.CLOUDINARY_CLOUD_NAME,
+    value.CLOUDINARY_API_KEY,
+    value.CLOUDINARY_API_SECRET,
+  ];
+  if (cloudinaryValues.some(Boolean) && !cloudinaryValues.every(Boolean)) {
+    context.addIssue({
+      code: "custom",
+      path: ["CLOUDINARY_CLOUD_NAME"],
+      message: "CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET must be configured together.",
+    });
+  }
+  if (
+    value.CLOUDINARY_CLOUD_NAME &&
+    !/^[a-zA-Z0-9_-]+$/.test(value.CLOUDINARY_CLOUD_NAME)
+  ) {
+    context.addIssue({
+      code: "custom",
+      path: ["CLOUDINARY_CLOUD_NAME"],
+      message: "must contain only letters, numbers, underscores, or hyphens",
+    });
+  }
 });
 
 const result = environmentSchema.safeParse(process.env);
@@ -36,5 +73,12 @@ export const env = {
   mongoUri: result.data.MONGODB_URI,
   betterAuthUrl: result.data.BETTER_AUTH_URL,
   betterAuthSecret: result.data.BETTER_AUTH_SECRET,
+  googleClientId: result.data.GOOGLE_CLIENT_ID,
+  googleClientSecret: result.data.GOOGLE_CLIENT_SECRET,
   jwtAudience: result.data.JWT_AUDIENCE,
+  geminiApiKey: result.data.GEMINI_API_KEY,
+  geminiModel: result.data.GEMINI_MODEL,
+  cloudinaryCloudName: result.data.CLOUDINARY_CLOUD_NAME,
+  cloudinaryApiKey: result.data.CLOUDINARY_API_KEY,
+  cloudinaryApiSecret: result.data.CLOUDINARY_API_SECRET,
 };

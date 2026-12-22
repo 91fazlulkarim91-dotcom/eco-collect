@@ -7,7 +7,11 @@ contains separate Next.js and Express applications:
 - `server/` — Express, TypeScript, MongoDB/Mongoose, Better Auth, JWT, and Zod.
 
 The existing Next.js starter has been moved into `client/`; it has not been
-recreated. Business workflows remain out of scope at this foundation stage.
+recreated. The client includes public marketing pages, account form routes,
+active waste-category browsing, role-protected dashboards, and an admin
+overview with category, operator, area, and collection-request management.
+The API includes Better Auth, three-role authorization, and modular collection,
+payment-record, recycling, notification, and AI endpoints.
 
 ## Requirements
 
@@ -67,6 +71,7 @@ npm run lint:client
 npm run lint:server
 npm run typecheck:client
 npm run typecheck:server
+npm --prefix server test
 ```
 
 For production, build first, then run `npm run start:client` and
@@ -80,8 +85,19 @@ For production, build first, then run `npm run start:client` and
 | --- | --- |
 | `NEXT_PUBLIC_APP_URL` | Public base URL of the client |
 | `NEXT_PUBLIC_API_URL` | Public base URL of the API |
+| `NEXT_PUBLIC_CONTACT_EMAIL` | Optional public organization email |
+| `NEXT_PUBLIC_CONTACT_PHONE` | Optional public organization phone |
+| `NEXT_PUBLIC_CONTACT_ADDRESS` | Optional public organization address |
+| `NEXT_PUBLIC_INSTAGRAM_URL` | Optional HTTPS Instagram profile URL |
+| `NEXT_PUBLIC_FACEBOOK_URL` | Optional HTTPS Facebook profile URL |
+| `NEXT_PUBLIC_LINKEDIN_URL` | Optional HTTPS LinkedIn profile URL |
 
 These are public URLs, not credentials.
+
+The public category page reads `GET /api/v1/categories`; only active records
+are returned. Add category data through a trusted administrative process in
+MongoDB before expecting cards to appear. The project does not seed fake
+category records.
 
 ### API (`server/.env.example`)
 
@@ -93,7 +109,21 @@ These are public URLs, not credentials.
 | `MONGODB_URI` | Yes | MongoDB connection URI, normally from Atlas. |
 | `BETTER_AUTH_URL` | Yes | Public API base URL; use HTTPS in production. |
 | `BETTER_AUTH_SECRET` | Yes | Private Better Auth signing/encryption secret of at least 32 characters. |
+| `GOOGLE_CLIENT_ID` | Yes | Google OAuth client ID. |
+| `GOOGLE_CLIENT_SECRET` | Yes | Private Google OAuth client secret. |
 | `JWT_AUDIENCE` | No | Expected JWT audience; defaults to `ecocollect-api`. |
+| `GEMINI_API_KEY` | No | Enables the authenticated Gemini AI assistant. |
+| `GEMINI_MODEL` | No | Gemini model name; defaults to `gemini-2.5-flash`. |
+
+Google OAuth callback: `http://localhost:4000/api/auth/callback/google`.
+Public signup creates CUSTOMER accounts only. Create the first ADMIN with
+`npm run bootstrap:admin`; ADMIN users create OPERATOR accounts through
+`POST /api/v1/users/operators`.
+
+See [server/API.md](./server/API.md) for endpoint authorization, status
+transitions, pagination, request/response examples, and module behavior.
+Request creation, payment invoices, status changes, and notifications use
+MongoDB transactions; configure MongoDB Atlas or another replica-set deployment.
 
 ## Project structure
 
@@ -123,6 +153,9 @@ These are public URLs, not credentials.
 └── README.md
 ```
 
-The API currently has authentication and user foundations. Other business
-modules are placeholders; no collection, payment, AI, or notification
-workflows have been implemented.
+The API implements user administration, waste categories, collection areas and
+requests, payment records, recycling, notifications, and an optional Gemini
+assistant. Payment records are not a payment-gateway integration; ADMIN
+reconciliation requires independently verified payment outcomes. No production
+data is seeded. Privacy and terms routes are project notices, not reviewed
+production legal documents.

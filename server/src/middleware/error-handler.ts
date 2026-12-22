@@ -1,4 +1,5 @@
 import type { ErrorRequestHandler } from "express";
+import mongoose from "mongoose";
 import { ZodError } from "zod";
 import { env } from "../config/env.js";
 import { AppError } from "../utils/app-error.js";
@@ -19,6 +20,28 @@ function getBodyParserError(error: unknown): AppError | undefined {
   return undefined;
 }
 
+function getMongoError(error: unknown): AppError | undefined {
+  if (error instanceof mongoose.Error.ValidationError) {
+    return new AppError(400, "MODEL_VALIDATION_ERROR", "The stored data failed validation.");
+  }
+  if (error instanceof mongoose.Error.CastError) {
+    return new AppError(400, "INVALID_IDENTIFIER", "A supplied identifier is invalid.");
+  }
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === 11000
+  ) {
+    return new AppError(
+      409,
+      "DUPLICATE_RESOURCE",
+      "A record with the supplied unique value already exists.",
+    );
+  }
+  return undefined;
+}
+
 export const errorHandler: ErrorRequestHandler = (
   error: unknown,
   _request,
@@ -31,6 +54,7 @@ export const errorHandler: ErrorRequestHandler = (
   }
 
   const bodyParserError = getBodyParserError(error);
+  const mongoError = getMongoError(error);
   let appError: AppError;
 
   if (error instanceof AppError) {
@@ -48,6 +72,8 @@ export const errorHandler: ErrorRequestHandler = (
     );
   } else if (bodyParserError) {
     appError = bodyParserError;
+  } else if (mongoError) {
+    appError = mongoError;
   } else {
     console.error("Unhandled API error:", error);
     appError = new AppError(500, "INTERNAL_SERVER_ERROR", "An unexpected error occurred.");
