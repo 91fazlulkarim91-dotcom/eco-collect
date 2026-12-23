@@ -1,3 +1,4 @@
+
 import { APIError } from "better-auth/api";
 import { AppError } from "../../utils/app-error.js";
 import { isUserRole } from "./user-role.js";
@@ -23,7 +24,11 @@ function toSafeUser(user: {
   createdAt: Date;
 }) {
   if (!isUserRole(user.role)) {
-    throw new AppError(500, "INVALID_USER_ROLE", "A stored user has an invalid role.");
+    throw new AppError(
+      500,
+      "INVALID_USER_ROLE",
+      "A stored user has an invalid role.",
+    );
   }
 
   return {
@@ -45,10 +50,14 @@ export async function listUsers(
     ["name", "email", "role", "createdAt"],
     "createdAt",
   );
+
   const internalAdapter = (await auth.$context).internalAdapter;
   const where: Parameters<typeof internalAdapter.listUsers>[3] = [];
 
-  if (input.role) where.push({ field: "role", value: input.role });
+  if (input.role) {
+    where.push({ field: "role", value: input.role });
+  }
+
   if (input.isActive !== undefined) {
     where.push(
       input.isActive === "true"
@@ -56,41 +65,80 @@ export async function listUsers(
         : { field: "isActive", value: false },
     );
   }
+
   if (input.q) {
     where.push(
-      { field: "name", value: input.q, operator: "contains", connector: "OR" },
-      { field: "email", value: input.q, operator: "contains", connector: "OR" },
+      {
+        field: "name",
+        value: input.q,
+        operator: "contains",
+        connector: "OR",
+      },
+      {
+        field: "email",
+        value: input.q,
+        operator: "contains",
+        connector: "OR",
+      },
     );
   }
 
   const [users, total] = await Promise.all([
-    internalAdapter.listUsers(limit, skip, {
-      field: input.sortBy ?? "createdAt",
-      direction: input.order ?? "desc",
-    }, where),
+    internalAdapter.listUsers(
+      limit,
+      skip,
+      {
+        field: input.sortBy ?? "createdAt",
+        direction: input.order ?? "desc",
+      },
+      where,
+    ),
     internalAdapter.countTotalUsers(where),
   ]);
-  return { rows: users.map(toSafeUser), total, page, limit };
+
+  return {
+    rows: users.map(toSafeUser),
+    total,
+    page,
+    limit,
+  };
 }
 
-export async function getUser(auth: BetterAuthInstance, id: string) {
+export async function getUser(
+  auth: BetterAuthInstance,
+  id: string,
+) {
   const user = await (await auth.$context).internalAdapter.findUserById(id);
+
   if (!user) {
     throw new AppError(404, "USER_NOT_FOUND", "User not found.");
   }
+
   return toSafeUser(user);
 }
 
-export async function getCustomerProfile(auth: BetterAuthInstance, id: string) {
+export async function getCustomerProfile(
+  auth: BetterAuthInstance,
+  id: string,
+) {
   const user = await (await auth.$context).internalAdapter.findUserById(id);
+
   if (!user || !("role" in user) || user.role !== "CUSTOMER") {
-    throw new AppError(404, "CUSTOMER_NOT_FOUND", "Customer profile not found.");
+    throw new AppError(
+      404,
+      "CUSTOMER_NOT_FOUND",
+      "Customer profile not found.",
+    );
   }
+
   return {
     id: user.id,
     name: user.name,
     email: user.email,
-    phone: "phone" in user && typeof user.phone === "string" ? user.phone : "",
+    phone:
+      "phone" in user && typeof user.phone === "string"
+        ? user.phone
+        : "",
     role: "CUSTOMER" as const,
     createdAt: user.createdAt,
   };
@@ -102,16 +150,32 @@ export async function updateCustomerProfile(
   input: { name?: string | undefined; phone?: string | undefined },
 ) {
   const internalAdapter = (await auth.$context).internalAdapter;
+
   const user = await internalAdapter.findUserById(id);
+
   if (!user || !("role" in user) || user.role !== "CUSTOMER") {
-    throw new AppError(404, "CUSTOMER_NOT_FOUND", "Customer profile not found.");
+    throw new AppError(
+      404,
+      "CUSTOMER_NOT_FOUND",
+      "Customer profile not found.",
+    );
   }
-  const updated = await internalAdapter.updateUser(id, input);
+
+  // Remove undefined values before passing data to Better Auth.
+  const updateData = Object.fromEntries(
+    Object.entries(input).filter(([, value]) => value !== undefined),
+  );
+
+  const updated = await internalAdapter.updateUser(id, updateData);
+
   return {
     id: updated.id,
     name: updated.name,
     email: updated.email,
-    phone: "phone" in updated && typeof updated.phone === "string" ? updated.phone : "",
+    phone:
+      "phone" in updated && typeof updated.phone === "string"
+        ? updated.phone
+        : "",
     role: "CUSTOMER" as const,
     createdAt: updated.createdAt,
   };
@@ -123,15 +187,26 @@ export async function updateOperator(
   input: { name: string },
 ) {
   const internalAdapter = (await auth.$context).internalAdapter;
+
   const target = await internalAdapter.findUserById(id);
+
   if (!target || !("role" in target) || target.role !== "OPERATOR") {
-    throw new AppError(404, "OPERATOR_NOT_FOUND", "Operator not found.");
+    throw new AppError(
+      404,
+      "OPERATOR_NOT_FOUND",
+      "Operator not found.",
+    );
   }
+
   const updated = await internalAdapter.updateUser(id, input);
+
   return toSafeUser({
     ...updated,
     role: "OPERATOR",
-    isActive: "isActive" in target && target.isActive === false ? false : true,
+    isActive:
+      "isActive" in target && target.isActive === false
+        ? false
+        : true,
   });
 }
 
@@ -141,18 +216,37 @@ export async function setOperatorActive(
   isActive: boolean,
 ) {
   const internalAdapter = (await auth.$context).internalAdapter;
+
   const target = await internalAdapter.findUserById(id);
+
   if (!target || !("role" in target) || target.role !== "OPERATOR") {
-    throw new AppError(404, "OPERATOR_NOT_FOUND", "Operator not found.");
+    throw new AppError(
+      404,
+      "OPERATOR_NOT_FOUND",
+      "Operator not found.",
+    );
   }
+
   const updated = await internalAdapter.updateUser(id, { isActive });
-  if (!isActive) await internalAdapter.deleteUserSessions(id);
-  return toSafeUser({ ...updated, role: "OPERATOR", isActive });
+
+  if (!isActive) {
+    await internalAdapter.deleteUserSessions(id);
+  }
+
+  return toSafeUser({
+    ...updated,
+    role: "OPERATOR",
+    isActive,
+  });
 }
 
 export async function provisionUser(
   auth: BetterAuthInstance,
-  input: { name: string; email: string; password: string },
+  input: {
+    name: string;
+    email: string;
+    password: string;
+  },
   role: Exclude<UserRole, "CUSTOMER">,
 ) {
   let createdUser: Awaited<
@@ -178,7 +272,10 @@ export async function provisionUser(
   const internalAdapter = (await auth.$context).internalAdapter;
 
   try {
-    const user = await internalAdapter.updateUser(createdUser.id, { role });
+    const user = await internalAdapter.updateUser(createdUser.id, {
+      role,
+    });
+
     await internalAdapter.deleteUserSessions(user.id);
 
     return {
@@ -195,7 +292,10 @@ export async function provisionUser(
       await internalAdapter.deleteAccounts(createdUser.id);
       await internalAdapter.deleteUser(createdUser.id);
     } catch (cleanupError) {
-      console.error("Failed to clean up a partially provisioned account:", cleanupError);
+      console.error(
+        "Failed to clean up a partially provisioned account:",
+        cleanupError,
+      );
     }
 
     throw error;
