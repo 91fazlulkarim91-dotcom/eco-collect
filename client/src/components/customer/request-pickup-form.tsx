@@ -104,21 +104,21 @@ function RequestPickupForm() {
     }));
   }
 
-  function updateDetail(
-    categoryId: string,
-    field: keyof ItemDetails,
-    value: string,
-  ) {
-    setDetails((current) => ({
-      ...current,
-      [categoryId]: {
-        quantityKg: "",
-        description: "",
-        ...current[categoryId],
-        [field]: value,
-      },
-    }));
-  }
+function updateDetail(
+  categoryId: string,
+  field: keyof ItemDetails,
+  value: string,
+) {
+  setDetails((current) => ({
+    ...current,
+    [categoryId]: {
+      ...current[categoryId],
+      quantityKg: current[categoryId]?.quantityKg ?? "",
+      description: current[categoryId]?.description ?? "",
+      [field]: value,
+    },
+  }));
+}
 
   async function handleImageUpload(
     categoryId: string,

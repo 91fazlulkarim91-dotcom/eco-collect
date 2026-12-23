@@ -1,3 +1,4 @@
+
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -11,8 +12,9 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
+import { Suspense, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+
 import { authClient } from "@/lib/auth-client";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -34,6 +36,7 @@ function Brand() {
       <span className="grid size-9 place-items-center rounded-xl bg-primary text-primary-foreground">
         <Leaf aria-hidden="true" className="size-5" />
       </span>
+
       <span className="text-[17px] font-bold tracking-tight text-foreground">
         eco<span className="text-emerald">collect</span>
       </span>
@@ -56,29 +59,39 @@ function AccountMenu({
         <span className="grid size-7 place-items-center rounded-full bg-moss text-primary">
           <UserRound aria-hidden="true" className="size-4" />
         </span>
+
         <span className="max-w-28 truncate">{name}</span>
+
         <ChevronDown
           aria-hidden="true"
           className="size-4 text-muted-foreground transition group-open:rotate-180"
         />
       </summary>
+
       <div className="absolute right-0 top-full z-50 mt-2 w-60 rounded-2xl border border-border bg-card p-2 shadow-xl">
         <div className="border-b border-border px-3 py-2.5">
-          <p className="truncate text-sm font-semibold text-foreground">{name}</p>
-          <p className="truncate text-xs text-muted-foreground">{email}</p>
+          <p className="truncate text-sm font-semibold text-foreground">
+            {name}
+          </p>
+          <p className="truncate text-xs text-muted-foreground">
+            {email}
+          </p>
         </div>
+
         <Link
           href="/dashboard"
           className="mt-1 flex min-h-10 items-center rounded-xl px-3 text-sm text-foreground transition hover:bg-muted"
         >
           Dashboard
         </Link>
+
         <Link
           href="/profile"
           className="flex min-h-10 items-center rounded-xl px-3 text-sm text-foreground transition hover:bg-muted"
         >
           Profile
         </Link>
+
         <button
           type="button"
           onClick={onSignOut}
@@ -92,14 +105,66 @@ function AccountMenu({
   );
 }
 
+// Navigation component: usePathname stays inside Suspense boundary.
+function NavigationLinks({
+  mobile = false,
+  onNavigate,
+}: {
+  mobile?: boolean;
+  onNavigate?: () => void;
+}) {
+  const pathname = usePathname();
+
+  return (
+    <nav
+      aria-label={mobile ? "Mobile navigation" : "Main navigation"}
+      className={
+        mobile
+          ? "grid gap-1"
+          : "hidden items-center gap-7 md:flex"
+      }
+    >
+      {links.map((link) => {
+        const active = pathname === link.href;
+
+        return (
+          <Link
+            key={link.href}
+            href={link.href}
+            onClick={onNavigate}
+            aria-current={active ? "page" : undefined}
+            className={cn(
+              mobile
+                ? "rounded-xl px-3 py-3 text-sm font-medium transition-colors hover:bg-secondary"
+                : "text-sm font-medium transition-colors hover:text-primary",
+              active
+                ? "text-primary"
+                : mobile
+                  ? "text-foreground"
+                  : "text-muted-foreground",
+            )}
+          >
+            {link.label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
 function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [authError, setAuthError] = useState("");
-  const pathname = usePathname();
+
   const router = useRouter();
   const reduceMotion = useReducedMotion();
+
   const { data: session, isPending } = authClient.useSession();
-  const transition = reduceMotion ? { duration: 0 } : { duration: 0.2 };
+
+  const transition = reduceMotion
+    ? { duration: 0 }
+    : { duration: 0.2 };
+
   const user = session?.user;
 
   async function handleSignOut() {
@@ -107,6 +172,7 @@ function Navbar() {
 
     try {
       const { error } = await authClient.signOut();
+
       if (error) {
         setAuthError("We couldn’t sign you out. Please try again.");
         return;
@@ -127,24 +193,26 @@ function Navbar() {
     <header className="sticky top-0 z-40 border-b border-border/80 bg-background/95 backdrop-blur-xl">
       <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <Brand />
-        <nav aria-label="Main navigation" className="hidden items-center gap-7 md:flex">
-          {links.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              aria-current={pathname === link.href ? "page" : undefined}
-              className={cn(
-                "text-sm font-medium transition-colors hover:text-primary",
-                pathname === link.href ? "text-primary" : "text-muted-foreground",
-              )}
-            >
-              {link.label}
-            </Link>
-          ))}
-        </nav>
+
+        {/* Desktop Navigation */}
+        <Suspense
+          fallback={
+            <nav
+              aria-label="Main navigation"
+              className="hidden items-center gap-7 md:flex"
+            />
+          }
+        >
+          <NavigationLinks />
+        </Suspense>
+
+        {/* Desktop Account */}
         <div className="hidden items-center gap-2 md:flex">
           {isPending ? (
-            <span aria-label="Checking your account" className="h-9 w-28 animate-pulse rounded-xl bg-muted" />
+            <span
+              aria-label="Checking your account"
+              className="h-9 w-28 animate-pulse rounded-xl bg-muted"
+            />
           ) : user ? (
             <AccountMenu
               name={user.name || "Your account"}
@@ -156,6 +224,7 @@ function Navbar() {
               <ButtonLink href="/login" variant="ghost" size="sm">
                 Login
               </ButtonLink>
+
               <ButtonLink href="/register" size="sm">
                 Register
                 <ArrowUpRight aria-hidden="true" />
@@ -163,11 +232,17 @@ function Navbar() {
             </>
           )}
         </div>
+
+        {/* Mobile Menu Button */}
         <Button
           type="button"
           variant="ghost"
           size="icon"
-          aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
+          aria-label={
+            menuOpen
+              ? "Close navigation menu"
+              : "Open navigation menu"
+          }
           aria-expanded={menuOpen}
           aria-controls="mobile-navigation"
           className="md:hidden"
@@ -176,58 +251,85 @@ function Navbar() {
           {menuOpen ? <X /> : <Menu />}
         </Button>
       </div>
+
+      {/* Authentication Error */}
       {authError ? (
-        <p role="status" className="mx-auto max-w-7xl px-4 pb-2 text-xs text-destructive sm:px-6 lg:px-8">
+        <p
+          role="status"
+          className="mx-auto max-w-7xl px-4 pb-2 text-xs text-destructive sm:px-6 lg:px-8"
+        >
           {authError}
         </p>
       ) : null}
+
+      {/* Mobile Navigation */}
       <AnimatePresence initial={false}>
         {menuOpen ? (
           <motion.nav
             id="mobile-navigation"
             aria-label="Mobile navigation"
-            initial={reduceMotion ? false : { opacity: 0, height: 0 }}
+            initial={
+              reduceMotion ? false : { opacity: 0, height: 0 }
+            }
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
             transition={transition}
             className="overflow-hidden border-t border-border bg-background md:hidden"
           >
             <div className="mx-auto grid max-w-7xl gap-1 px-4 py-3 sm:px-6">
-              {links.map((link) => (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  onClick={closeMenu}
-                  aria-current={pathname === link.href ? "page" : undefined}
-                  className={cn(
-                    "rounded-xl px-3 py-3 text-sm font-medium transition-colors hover:bg-secondary",
-                    pathname === link.href ? "text-primary" : "text-foreground",
-                  )}
-                >
-                  {link.label}
-                </Link>
-              ))}
+              <Suspense fallback={<div className="h-10" />}>
+                <NavigationLinks
+                  mobile
+                  onNavigate={closeMenu}
+                />
+              </Suspense>
+
               {isPending ? (
-                <span aria-label="Checking your account" className="m-2 h-10 animate-pulse rounded-xl bg-muted" />
+                <span
+                  aria-label="Checking your account"
+                  className="m-2 h-10 animate-pulse rounded-xl bg-muted"
+                />
               ) : user ? (
                 <>
-                  <Link href="/dashboard" onClick={closeMenu} className="rounded-xl px-3 py-3 text-sm font-medium hover:bg-secondary">
+                  <Link
+                    href="/dashboard"
+                    onClick={closeMenu}
+                    className="rounded-xl px-3 py-3 text-sm font-medium hover:bg-secondary"
+                  >
                     Dashboard
                   </Link>
-                  <Link href="/profile" onClick={closeMenu} className="rounded-xl px-3 py-3 text-sm font-medium hover:bg-secondary">
+
+                  <Link
+                    href="/profile"
+                    onClick={closeMenu}
+                    className="rounded-xl px-3 py-3 text-sm font-medium hover:bg-secondary"
+                  >
                     Profile
                   </Link>
-                  <Button type="button" variant="outline" onClick={() => void handleSignOut()}>
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => void handleSignOut()}
+                  >
                     <LogOut aria-hidden="true" />
                     Sign out
                   </Button>
                 </>
               ) : (
                 <div className="grid grid-cols-2 gap-2 pt-2">
-                  <ButtonLink href="/login" variant="outline" onClick={closeMenu}>
+                  <ButtonLink
+                    href="/login"
+                    variant="outline"
+                    onClick={closeMenu}
+                  >
                     Login
                   </ButtonLink>
-                  <ButtonLink href="/register" onClick={closeMenu}>
+
+                  <ButtonLink
+                    href="/register"
+                    onClick={closeMenu}
+                  >
                     Register
                   </ButtonLink>
                 </div>
