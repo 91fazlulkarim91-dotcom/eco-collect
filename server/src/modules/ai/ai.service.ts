@@ -1,6 +1,7 @@
 
 import { env } from "../../config/env.js";
 import { AppError } from "../../utils/app-error.js";
+import type { AssistantMessageInput } from "./ai.validation.js";
 
 interface GeminiResponse {
   candidates?: {
@@ -10,7 +11,11 @@ interface GeminiResponse {
   }[];
 }
 
-export async function askEcoCollectAssistant(message: string): Promise<string> {
+type ConversationMessage = AssistantMessageInput["messages"][number];
+
+export async function askEcoCollectAssistant(
+  messages: ConversationMessage[],
+): Promise<string> {
   if (!env.geminiApiKey) {
     throw new AppError(
       503,
@@ -18,6 +23,11 @@ export async function askEcoCollectAssistant(message: string): Promise<string> {
       "The AI assistant is not configured.",
     );
   }
+
+  const contents = messages.map((message) => ({
+    role: message.role === "assistant" ? "model" : "user",
+    parts: [{ text: message.content }],
+  }));
 
   let response: Response;
 
@@ -66,7 +76,7 @@ Important rules:
               },
             ],
           },
-          contents: [{ role: "user", parts: [{ text: message }] }],
+          contents,
           generationConfig: {
             temperature: 0.4,
             maxOutputTokens: 500,
