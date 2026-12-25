@@ -32,6 +32,42 @@ const environmentSchema = z.object({
   CLOUDINARY_CLOUD_NAME: z.string().trim().optional().transform((value) => value || undefined),
   CLOUDINARY_API_KEY: z.string().trim().optional().transform((value) => value || undefined),
   CLOUDINARY_API_SECRET: z.string().trim().optional().transform((value) => value || undefined),
+  STRIPE_SECRET_KEY: z
+    .string()
+    .trim()
+    .transform((value) => (value === "" ? undefined : value))
+    .refine(
+      (value) => !value || (!value.startsWith("pk_") && /^(sk|rk)_(test|live)_/.test(value)),
+      "must be a valid Stripe secret key (sk_test_*, sk_live_*, or rk_*), never a publishable key",
+    )
+    .optional(),
+  STRIPE_WEBHOOK_SECRET: z
+    .string()
+    .trim()
+    .transform((value) => (value === "" ? undefined : value))
+    .refine(
+      (value) => !value || value.startsWith("whsec_"),
+      "must start with whsec_",
+    )
+    .optional(),
+  STRIPE_PRICE_ID_MONTHLY: z
+    .string()
+    .trim()
+    .transform((value) => (value === "" ? undefined : value))
+    .refine(
+      (value) => !value || value.startsWith("price_"),
+      "must start with price_",
+    )
+    .optional(),
+  STRIPE_PRICE_ID_YEARLY: z
+    .string()
+    .trim()
+    .transform((value) => (value === "" ? undefined : value))
+    .refine(
+      (value) => !value || value.startsWith("price_"),
+      "must start with price_",
+    )
+    .optional(),
 }).superRefine((value, context) => {
   const cloudinaryValues = [
     value.CLOUDINARY_CLOUD_NAME,
@@ -81,4 +117,8 @@ export const env = {
   cloudinaryCloudName: result.data.CLOUDINARY_CLOUD_NAME,
   cloudinaryApiKey: result.data.CLOUDINARY_API_KEY,
   cloudinaryApiSecret: result.data.CLOUDINARY_API_SECRET,
+  stripeSecretKey: result.data.STRIPE_SECRET_KEY,
+  stripeWebhookSecret: result.data.STRIPE_WEBHOOK_SECRET,
+  stripePriceIdMonthly: result.data.STRIPE_PRICE_ID_MONTHLY,
+  stripePriceIdYearly: result.data.STRIPE_PRICE_ID_YEARLY,
 };

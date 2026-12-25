@@ -375,6 +375,19 @@ export async function verifyStripePayment(userId: string, sessionId: string) {
         throw new AppError(404, "USER_NOT_FOUND", "User account not found.");
       }
 
+      // Defense-in-depth: ensure this Stripe subscription is not already bound to another user.
+      const boundUser = await usersCollection.findOne(
+        { subscriptionId: verifiedSubscription.id },
+        { session: dbSession },
+      );
+      if (boundUser && String(boundUser._id) !== String(existingUser._id)) {
+        throw new AppError(
+          403,
+          "SUBSCRIPTION_ALREADY_BOUND",
+          "This subscription is already associated with another account.",
+        );
+      }
+
       if (existingUser.premiumSince instanceof Date) {
         premiumSince = existingUser.premiumSince;
       } else if (

@@ -313,10 +313,15 @@ export async function GET(request) {
       expand: ["subscription"],
     });
 
-    const ownerUserId =
-      session.metadata?.userId || session.client_reference_id || null;
+    const metadataUserId = session.metadata?.userId || null;
+    const referenceUserId = session.client_reference_id || null;
+    const ownerUserId = metadataUserId || referenceUserId;
 
-    if (!ownerUserId || ownerUserId !== user.id) {
+    if (
+      !ownerUserId ||
+      (metadataUserId && metadataUserId !== user.id) ||
+      (referenceUserId && referenceUserId !== user.id)
+    ) {
       return NextResponse.json(
         { error: "You do not have permission to view this checkout session." },
         { status: 403 },

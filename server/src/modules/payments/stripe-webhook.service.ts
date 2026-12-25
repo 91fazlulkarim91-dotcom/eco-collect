@@ -358,11 +358,24 @@ async function handleCheckoutSessionCompleted(
   const stripeCustomerId =
     getStripeObjectId(checkoutSession.customer) ??
     getStripeObjectId(subscription.customer);
-  const userIdHint =
-    checkoutSession.metadata?.userId ||
-    subscription.metadata?.userId ||
-    checkoutSession.client_reference_id ||
-    undefined;
+  const sessionMetaUserId = checkoutSession.metadata?.userId?.trim() || undefined;
+  const subMetaUserId = subscription.metadata?.userId?.trim() || undefined;
+  const clientRefUserId = checkoutSession.client_reference_id?.trim() || undefined;
+
+  // Defense-in-depth: refuse activation if ownership identifiers conflict.
+  const distinctUserIds = new Set(
+    [sessionMetaUserId, subMetaUserId, clientRefUserId].filter(Boolean),
+  );
+  if (distinctUserIds.size > 1) {
+    console.warn("Stripe webhook checkout.session.completed: conflicting userId metadata", {
+      eventId: event.id,
+      sessionId: checkoutSession.id,
+      subscriptionId,
+    });
+    return;
+  }
+
+  const userIdHint = sessionMetaUserId || subMetaUserId || clientRefUserId;
 
   const userDoc = await findTargetUser(
     usersCollection,
