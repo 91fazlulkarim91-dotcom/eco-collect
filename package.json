@@ -14,5 +14,10 @@
     "lint:server": "npm --prefix server run lint",
     "typecheck:client": "npm --prefix client run typecheck",
     "typecheck:server": "npm --prefix server run typecheck"
+  },
+  "dependencies": {
+    "@stripe/stripe-js": "^10.5.1",
+    "next": "^16.5.3",
+    "stripe": "^23.4.0"
   }
 }

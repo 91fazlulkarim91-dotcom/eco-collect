@@ -166,6 +166,11 @@ async function getAuthenticatedUser(request) {
       id: user.id,
       email: user.email,
       role: user.role,
+      isPremium: user.isPremium === true,
+      subscriptionStatus:
+        typeof user.subscriptionStatus === "string"
+          ? user.subscriptionStatus
+          : null,
     },
   };
 }
@@ -181,6 +186,18 @@ export async function POST(request) {
     }
 
     const { user } = authResult;
+
+    // Prevent creating duplicate active Stripe subscriptions for the same account.
+    if (
+      user.isPremium &&
+      (user.subscriptionStatus === "active" ||
+        user.subscriptionStatus === "trialing")
+    ) {
+      return NextResponse.json(
+        { error: "You already have an active Premium subscription." },
+        { status: 409 },
+      );
+    }
 
     let body = {};
     const rawBody = await request.text();

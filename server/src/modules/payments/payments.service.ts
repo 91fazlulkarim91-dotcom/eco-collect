@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import type Stripe from "stripe";
+import { env } from "../../config/env.js";
 import { AppError } from "../../utils/app-error.js";
 import { escapeRegex, getListOptions } from "../../utils/list-query.js";
 import { serializeRecord } from "../../utils/serialize.js";
@@ -28,10 +29,59 @@ export interface StripeCheckoutVerificationInput {
   metadata?: Record<string, string> | null;
 }
 
+export interface StripeSubscriptionItemInput {
+  price?: { id?: string | null } | null;
+  quantity?: number | null;
+}
+
 export interface StripeSubscriptionVerificationInput {
   id: string;
   status: string;
   metadata?: Record<string, string> | null;
+  items?: { data?: StripeSubscriptionItemInput[] } | null;
+}
+
+/**
+ * Verifies that a Stripe subscription's price ID matches the server-side
+ * allowlist (when STRIPE_PRICE_ID_* env vars are configured) and quantity === 1.
+ */
+export function assertAllowedSubscriptionPrice(
+  subscription: StripeSubscriptionVerificationInput,
+  allowedPriceIds: string[],
+): void {
+  const normalizedAllowlist = allowedPriceIds.filter(
+    (priceId) => typeof priceId === "string" && priceId.startsWith("price_"),
+  );
+  if (normalizedAllowlist.length === 0) {
+    return;
+  }
+
+  const items = subscription.items?.data ?? [];
+  if (items.length !== 1) {
+    throw new AppError(
+      400,
+      "INVALID_SUBSCRIPTION_ITEMS",
+      "Subscription must contain exactly one plan item.",
+    );
+  }
+
+  const item = items[0]!;
+  const priceId = item.price?.id ?? undefined;
+  if (!priceId || !normalizedAllowlist.includes(priceId)) {
+    throw new AppError(
+      403,
+      "UNRECOGNIZED_SUBSCRIPTION_PRICE",
+      "Subscription price is not an authorized Premium plan.",
+    );
+  }
+
+  if (item.quantity !== undefined && item.quantity !== null && item.quantity !== 1) {
+    throw new AppError(
+      400,
+      "INVALID_SUBSCRIPTION_QUANTITY",
+      "Subscription quantity must be 1.",
+    );
+  }
 }
 
 export function validateStripeCheckoutSessionForUser(
@@ -337,6 +387,10 @@ export async function verifyStripePayment(userId: string, sessionId: string) {
   validateStripeCheckoutSessionForUser(checkoutSession, subscription, userId);
 
   const verifiedSubscription = subscription!;
+  assertAllowedSubscriptionPrice(verifiedSubscription, [
+    ...(env.stripePriceIdMonthly ? [env.stripePriceIdMonthly] : []),
+    ...(env.stripePriceIdYearly ? [env.stripePriceIdYearly] : []),
+  ]);
   const paymentIntentId =
     typeof checkoutSession.payment_intent === "string"
       ? checkoutSession.payment_intent

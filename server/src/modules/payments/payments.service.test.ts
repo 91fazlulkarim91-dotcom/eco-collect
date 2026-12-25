@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { AppError } from "../../utils/app-error.js";
 import {
+  assertAllowedSubscriptionPrice,
   canTransitionPayment,
   isEligibleSubscriptionStatus,
   validateStripeCheckoutSessionForUser,
@@ -146,5 +147,48 @@ test("stripe verification rejects expired, unpaid, non-subscription, mismatched,
         "u1",
       ),
     (error: unknown) => error instanceof AppError && error.code === "SUBSCRIPTION_NOT_ACTIVE",
+  );
+});
+
+test("subscription price allowlist rejects unauthorized prices and invalid quantities", () => {
+  const allowlist = ["price_monthly_123", "price_yearly_456"];
+
+  assert.doesNotThrow(() =>
+    assertAllowedSubscriptionPrice(
+      {
+        id: "sub_ok",
+        status: "active",
+        items: { data: [{ price: { id: "price_monthly_123" }, quantity: 1 }] },
+      },
+      allowlist,
+    ),
+  );
+
+  assert.throws(
+    () =>
+      assertAllowedSubscriptionPrice(
+        {
+          id: "sub_bad_price",
+          status: "active",
+          items: { data: [{ price: { id: "price_cheap_999" }, quantity: 1 }] },
+        },
+        allowlist,
+      ),
+    (error: unknown) =>
+      error instanceof AppError && error.code === "UNRECOGNIZED_SUBSCRIPTION_PRICE",
+  );
+
+  assert.throws(
+    () =>
+      assertAllowedSubscriptionPrice(
+        {
+          id: "sub_bad_qty",
+          status: "active",
+          items: { data: [{ price: { id: "price_monthly_123" }, quantity: 3 }] },
+        },
+        allowlist,
+      ),
+    (error: unknown) =>
+      error instanceof AppError && error.code === "INVALID_SUBSCRIPTION_QUANTITY",
   );
 });
