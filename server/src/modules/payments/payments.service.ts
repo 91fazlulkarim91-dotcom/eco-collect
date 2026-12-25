@@ -341,6 +341,16 @@ export async function verifyStripePayment(userId: string, sessionId: string) {
     typeof checkoutSession.payment_intent === "string"
       ? checkoutSession.payment_intent
       : checkoutSession.payment_intent?.id;
+  const invoiceId =
+    typeof checkoutSession.invoice === "string"
+      ? checkoutSession.invoice
+      : checkoutSession.invoice?.id;
+  const duplicateOrFilters: Record<string, unknown>[] = [
+    { sessionId: checkoutSession.id },
+  ];
+  if (invoiceId) duplicateOrFilters.push({ invoiceId });
+  if (paymentIntentId) duplicateOrFilters.push({ paymentIntent: paymentIntentId });
+
   const customerEmail =
     checkoutSession.customer_details?.email ??
     checkoutSession.customer_email ??
@@ -394,13 +404,28 @@ export async function verifyStripePayment(userId: string, sessionId: string) {
         { session: dbSession },
       );
 
-      const existingPayment = await Payment.findOne({ sessionId: checkoutSession.id })
-        .session(dbSession)
-        .lean();
+      const existingPayment = await Payment.findOne({ $or: duplicateOrFilters })
+        .session(dbSession);
 
       if (existingPayment) {
+        let dirty = false;
+        if (!existingPayment.sessionId) {
+          existingPayment.sessionId = checkoutSession.id;
+          dirty = true;
+        }
+        if (invoiceId && !existingPayment.invoiceId) {
+          existingPayment.invoiceId = invoiceId;
+          dirty = true;
+        }
+        if (paymentIntentId && !existingPayment.paymentIntent) {
+          existingPayment.paymentIntent = paymentIntentId;
+          dirty = true;
+        }
+        if (dirty) {
+          await existingPayment.save({ session: dbSession });
+        }
         alreadyVerified = true;
-        savedPayment = serializeRecord(existingPayment);
+        savedPayment = serializeRecord(existingPayment.toObject());
         return;
       }
 
@@ -411,6 +436,7 @@ export async function verifyStripePayment(userId: string, sessionId: string) {
             customerId: userId,
             paymentType: "SUBSCRIPTION",
             sessionId: checkoutSession.id,
+            ...(invoiceId ? { invoiceId } : {}),
             ...(customerEmail ? { customerEmail } : {}),
             ...(paymentIntentId ? { paymentIntent: paymentIntentId } : {}),
             amount: amountTotal / 100,
@@ -447,7 +473,7 @@ export async function verifyStripePayment(userId: string, sessionId: string) {
   } catch (error) {
     if (isDuplicateKeyError(error)) {
       const existingPayment = await Payment.findOne({
-        sessionId: checkoutSession.id,
+        $or: duplicateOrFilters,
       }).lean();
       if (existingPayment) {
         alreadyVerified = true;

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import Stripe from "stripe";
 import {
   extractInvoicePaymentIntentId,
   extractInvoiceSubscriptionId,
@@ -86,4 +87,45 @@ test("resolves premium state accurately and preserves existing premiumSince", ()
   assert.deepEqual(resolveSubscriptionPremiumState("unpaid", existing, now), {
     isPremium: false,
   });
+});
+
+test("Stripe webhook signature verification accepts valid signed raw payload and rejects tampered/missing signatures", () => {
+  const stripeClient = new Stripe("sk_test_dummy_key_for_signature_check");
+  const webhookSecret = "whsec_test_secret_1234567890";
+  const payload = JSON.stringify({
+    id: "evt_test_123",
+    object: "event",
+    type: "customer.subscription.deleted",
+    data: { object: { id: "sub_test_123", status: "canceled" } },
+  });
+  const rawBody = Buffer.from(payload, "utf8");
+
+  const validSignature = stripeClient.webhooks.generateTestHeaderString({
+    payload,
+    secret: webhookSecret,
+  });
+
+  const verifiedEvent = stripeClient.webhooks.constructEvent(
+    rawBody,
+    validSignature,
+    webhookSecret,
+  );
+  assert.equal(verifiedEvent.id, "evt_test_123");
+  assert.equal(verifiedEvent.type, "customer.subscription.deleted");
+
+  const tamperedBody = Buffer.from(
+    payload.replace("canceled", "active"),
+    "utf8",
+  );
+  assert.throws(() =>
+    stripeClient.webhooks.constructEvent(
+      tamperedBody,
+      validSignature,
+      webhookSecret,
+    ),
+  );
+
+  assert.throws(() =>
+    stripeClient.webhooks.constructEvent(rawBody, "", webhookSecret),
+  );
 });

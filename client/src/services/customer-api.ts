@@ -46,7 +46,7 @@ const paymentStatusSchema = z.enum([
   "REFUNDED",
   "CANCELLED",
 ]);
-const paymentMethodSchema = z.enum(["CASH", "CARD", "SSL_COMMERZ"]);
+const paymentMethodSchema = z.enum(["CASH", "CARD", "SSL_COMMERZ", "STRIPE"]);
 const requestItemSchema = z.object({
   categoryId: z.string(),
   categorySnapshot: z.object({
@@ -61,7 +61,11 @@ const requestItemSchema = z.object({
 });
 const paymentSchema = z.object({
   id: z.string(),
-  requestId: z.string(),
+  requestId: z.string().optional(),
+  paymentType: z.enum(["REQUEST", "SUBSCRIPTION"]).optional(),
+  subscriptionId: z.string().optional(),
+  sessionId: z.string().optional(),
+  invoiceId: z.string().optional(),
   amount: z.number(),
   currency: z.string(),
   status: paymentStatusSchema,

@@ -1,8 +1,5 @@
 import { NextResponse } from "next/server";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 const DEFAULT_API_BASE_URL = "http://localhost:4000/api";
 const DEFAULT_APP_URL = "http://localhost:3000";
 

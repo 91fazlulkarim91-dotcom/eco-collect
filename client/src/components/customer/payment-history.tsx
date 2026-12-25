@@ -61,20 +61,36 @@ function PaymentHistory() {
     },
     {
       id: "request",
-      header: "Request",
-      cell: (payment) => (
-        <Link
-          href={`/dashboard/requests/${encodeURIComponent(payment.requestId)}`}
-          className="font-semibold text-primary hover:underline"
-        >
-          View request
-        </Link>
-      ),
+      header: "Reference",
+      cell: (payment) =>
+        payment.requestId ? (
+          <Link
+            href={`/dashboard/requests/${encodeURIComponent(payment.requestId)}`}
+            className="font-semibold text-primary hover:underline"
+          >
+            View request
+          </Link>
+        ) : (
+          <span className="font-medium text-foreground">
+            Premium subscription
+          </span>
+        ),
     },
     {
       id: "amount",
       header: "Amount",
-      cell: (payment) => <span className="whitespace-nowrap font-semibold">{formatBdt(payment.amount)}</span>,
+      cell: (payment) => {
+        const formatted =
+          payment.currency && payment.currency.toUpperCase() !== "BDT"
+            ? new Intl.NumberFormat("en-US", {
+                style: "currency",
+                currency: payment.currency.toUpperCase(),
+              }).format(payment.amount)
+            : formatBdt(payment.amount);
+        return (
+          <span className="whitespace-nowrap font-semibold">{formatted}</span>
+        );
+      },
     },
     {
       id: "method",
@@ -149,7 +165,7 @@ function PaymentHistory() {
               className="h-11 rounded-xl border border-input bg-card px-3 text-sm text-foreground"
             >
               <option value="">All methods</option>
-              {["CASH", "CARD", "SSL_COMMERZ"].map((item) => (
+              {["CASH", "CARD", "SSL_COMMERZ", "STRIPE"].map((item) => (
                 <option key={item} value={item}>{item.replaceAll("_", " ")}</option>
               ))}
             </select>
