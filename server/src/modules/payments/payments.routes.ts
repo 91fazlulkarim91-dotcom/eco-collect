@@ -7,16 +7,24 @@ import {
   getPaymentController,
   listPaymentsController,
   updatePaymentStatusController,
+  verifyStripePaymentController,
 } from "./payments.controller.js";
 import {
   paymentIdSchema,
   paymentListSchema,
   updatePaymentStatusSchema,
+  verifyStripePaymentSchema,
 } from "./payments.validation.js";
 
 export function createPaymentsRouter(auth: BetterAuthInstance): Router {
   const router = Router();
 
+  router.post(
+    "/verify",
+    authenticate(auth),
+    validateRequest(verifyStripePaymentSchema),
+    verifyStripePaymentController,
+  );
   router.use(authenticate(auth), authorizeRoles("ADMIN", "CUSTOMER"));
   router.get("/", validateRequest(paymentListSchema, "query"), listPaymentsController);
   router.patch(

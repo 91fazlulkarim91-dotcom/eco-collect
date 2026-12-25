@@ -3,15 +3,19 @@ import express from "express";
 import helmet from "helmet";
 import mongoose from "mongoose";
 import { env } from "./config/env.js";
+import { authenticate } from "./middleware/authenticate.js";
 import { errorHandler } from "./middleware/error-handler.js";
 import { notFound } from "./middleware/not-found.js";
+import { validateRequest } from "./middleware/validate-request.js";
 import type { BetterAuthInstance } from "./modules/auth/auth.js";
 import { createCategoriesRouter } from "./modules/categories/categories.routes.js";
 import { createAreasRouter } from "./modules/areas/areas.routes.js";
 import { createAiRouter } from "./modules/ai/ai.routes.js";
 import { createAdminRouter } from "./modules/admin/admin.routes.js";
 import { createNotificationsRouter } from "./modules/notifications/notifications.routes.js";
+import { verifyStripePaymentController } from "./modules/payments/payments.controller.js";
 import { createPaymentsRouter } from "./modules/payments/payments.routes.js";
+import { verifyStripePaymentSchema } from "./modules/payments/payments.validation.js";
 import { createRecyclingRouter } from "./modules/recycling/recycling.routes.js";
 import { createRequestsRouter } from "./modules/requests/requests.routes.js";
 import { createUploadsRouter } from "./modules/uploads/uploads.routes.js";
@@ -42,6 +46,12 @@ export function createApp(auth: BetterAuthInstance) {
   app.use("/api/v1/areas", createAreasRouter(auth));
   app.use("/api/v1/requests", createRequestsRouter(auth));
   app.use("/api/v1/uploads", createUploadsRouter(auth));
+  app.post(
+    "/api/payments/verify",
+    authenticate(auth),
+    validateRequest(verifyStripePaymentSchema),
+    verifyStripePaymentController,
+  );
   app.use("/api/v1/payments", createPaymentsRouter(auth));
   app.use("/api/v1/recycling", createRecyclingRouter(auth));
   app.use("/api/v1/notifications", createNotificationsRouter(auth));

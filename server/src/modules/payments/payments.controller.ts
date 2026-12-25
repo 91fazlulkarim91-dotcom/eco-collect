@@ -8,11 +8,13 @@ import { getRouteParam } from "../../utils/route-param.js";
 import {
   updatePaymentStatusSchema,
   type PaymentListInput,
+  type VerifyStripePaymentInput,
 } from "./payments.validation.js";
 import {
   getPayment,
   listPayments,
   updatePaymentStatus,
+  verifyStripePayment,
 } from "./payments.service.js";
 
 export const listPaymentsController: RequestHandler = asyncHandler(
@@ -53,5 +55,16 @@ export const updatePaymentStatusController: RequestHandler = asyncHandler(
       input,
     );
     response.status(200).json({ data: serializeRecord(payment) });
+  },
+);
+
+export const verifyStripePaymentController: RequestHandler = asyncHandler(
+  async (request, response) => {
+    const input = getValidatedInput<VerifyStripePaymentInput>(response);
+    const result = await verifyStripePayment(
+      request.authUser!.id,
+      input.sessionId,
+    );
+    response.status(200).json({ data: result });
   },
 );

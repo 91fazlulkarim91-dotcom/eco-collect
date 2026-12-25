@@ -218,10 +218,9 @@ export async function POST(request) {
 
     const successUrl =
       process.env.STRIPE_SUCCESS_URL ||
-      `${appUrl}/dashboard/subscription?status=success&session_id={CHECKOUT_SESSION_ID}`;
+      `${appUrl}/success?session_id={CHECKOUT_SESSION_ID}`;
     const cancelUrl =
-      process.env.STRIPE_CANCEL_URL ||
-      `${appUrl}/dashboard/subscription?status=cancelled`;
+      process.env.STRIPE_CANCEL_URL || `${appUrl}/cancel`;
 
     // Dynamically import server-side Stripe client so builds don't fail
     // if runtime secrets are injected only at deploy/runtime.
@@ -277,6 +276,111 @@ export async function POST(request) {
 
     return NextResponse.json(
       { error: "Unable to create checkout session. Please try again later." },
+      { status: 500 },
+    );
+  }
+}
+
+const CHECKOUT_SESSION_ID_PATTERN = /^cs_[A-Za-z0-9_]+$/;
+
+/**
+ * Read-only verification endpoint for the /success page.
+ * Authenticates the caller, verifies session ownership, and retrieves the
+ * latest Checkout Session & Subscription details directly from Stripe.
+ * Never grants Premium access by itself — webhooks remain the source of truth.
+ */
+export async function GET(request) {
+  try {
+    const authResult = await getAuthenticatedUser(request);
+    if (authResult.error) {
+      return NextResponse.json(
+        { error: authResult.error },
+        { status: authResult.status },
+      );
+    }
+
+    const { user } = authResult;
+    const sessionId =
+      request.nextUrl.searchParams.get("session_id")?.trim() || "";
+
+    if (!sessionId || !CHECKOUT_SESSION_ID_PATTERN.test(sessionId)) {
+      return NextResponse.json(
+        { error: "A valid Stripe Checkout session_id is required." },
+        { status: 400 },
+      );
+    }
+
+    const { stripe } = await import("@/lib/stripe");
+
+    const session = await stripe.checkout.sessions.retrieve(sessionId, {
+      expand: ["subscription"],
+    });
+
+    const ownerUserId =
+      session.metadata?.userId || session.client_reference_id || null;
+
+    if (!ownerUserId || ownerUserId !== user.id) {
+      return NextResponse.json(
+        { error: "You do not have permission to view this checkout session." },
+        { status: 403 },
+      );
+    }
+
+    const subscriptionObject =
+      session.subscription && typeof session.subscription === "object"
+        ? session.subscription
+        : null;
+
+    const periodEndUnix =
+      subscriptionObject?.items?.data?.[0]?.current_period_end ??
+      subscriptionObject?.current_period_end ??
+      null;
+
+    const subscription = subscriptionObject
+      ? {
+          id: subscriptionObject.id,
+          status: subscriptionObject.status,
+          cancelAtPeriodEnd: Boolean(subscriptionObject.cancel_at_period_end),
+          currentPeriodEnd:
+            typeof periodEndUnix === "number"
+              ? new Date(periodEndUnix * 1000).toISOString()
+              : null,
+          interval:
+            subscriptionObject.items?.data?.[0]?.price?.recurring?.interval ??
+            null,
+        }
+      : null;
+
+    return NextResponse.json(
+      {
+        verified: true,
+        sessionId: session.id,
+        status: session.status,
+        paymentStatus: session.payment_status,
+        customerEmail:
+          session.customer_details?.email || session.customer_email || null,
+        plan: session.metadata?.plan || null,
+        amountTotal:
+          typeof session.amount_total === "number"
+            ? session.amount_total
+            : null,
+        currency: session.currency || null,
+        subscription,
+      },
+      { status: 200 },
+    );
+  } catch (error) {
+    console.error("Failed to verify Stripe Checkout session:", error);
+
+    if (error?.type === "StripeInvalidRequestError") {
+      return NextResponse.json(
+        { error: "Checkout session could not be found." },
+        { status: 404 },
+      );
+    }
+
+    return NextResponse.json(
+      { error: "Unable to verify checkout session. Please try again later." },
       { status: 500 },
     );
   }

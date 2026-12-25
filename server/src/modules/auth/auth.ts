@@ -49,13 +49,46 @@ export function createAuth(database: Db, client: MongoClient) {
             output: z.string().optional(),
           },
         },
+        isPremium: {
+          type: "boolean",
+          required: false,
+          defaultValue: false,
+          input: false,
+          validator: {
+            output: z.boolean().optional(),
+          },
+        },
+        subscriptionId: {
+          type: "string",
+          required: false,
+          input: false,
+          validator: {
+            output: z.string().optional(),
+          },
+        },
+        subscriptionStatus: {
+          type: "string",
+          required: false,
+          input: false,
+          validator: {
+            output: z.string().optional(),
+          },
+        },
+        premiumSince: {
+          type: "date",
+          required: false,
+          input: false,
+          validator: {
+            output: z.date().optional(),
+          },
+        },
       },
     },
     databaseHooks: {
       user: {
         create: {
           before: async (user) => ({
-            data: { ...user, role: "CUSTOMER", isActive: true },
+            data: { ...user, role: "CUSTOMER", isActive: true, isPremium: false },
           }),
         },
       },

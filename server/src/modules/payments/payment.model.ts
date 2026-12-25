@@ -12,19 +12,35 @@ export const paymentStatuses = [
 ] as const;
 export type PaymentStatus = (typeof paymentStatuses)[number];
 
+export const paymentMethods = ["CASH", "CARD", "SSL_COMMERZ", "STRIPE"] as const;
+export type PaymentMethod = (typeof paymentMethods)[number];
+
+export const paymentTypes = ["REQUEST", "SUBSCRIPTION"] as const;
+export type PaymentType = (typeof paymentTypes)[number];
+
 export interface PaymentRecord {
-  requestId: Types.ObjectId;
+  requestId?: Types.ObjectId;
   customerId: string;
+  userId?: string;
+  paymentType?: PaymentType;
   amount: number;
-  currency: "BDT";
+  amountTotal?: number;
+  currency: string;
   status: PaymentStatus;
-  method?: "CASH" | "CARD" | "SSL_COMMERZ";
+  paymentStatus?: string;
+  method?: PaymentMethod;
   gatewayReference?: string;
+  sessionId?: string;
+  customerEmail?: string;
+  paymentIntent?: string;
+  subscriptionId?: string;
   statusHistory: {
     status: PaymentStatus;
     actorId: string;
     changedAt: Date;
   }[];
+  createdAt?: Date;
+  updatedAt?: Date;
 }
 
 const paymentSchema = new Schema<PaymentRecord>(
@@ -32,12 +48,27 @@ const paymentSchema = new Schema<PaymentRecord>(
     requestId: {
       type: Schema.Types.ObjectId,
       ref: "CollectionRequest",
-      required: true,
-      unique: true,
+      required: false,
     },
     customerId: { type: String, required: true, index: true },
+    userId: { type: String, index: true },
+    paymentType: {
+      type: String,
+      enum: paymentTypes,
+      default: "REQUEST",
+      index: true,
+    },
     amount: { type: Number, min: 0, required: true },
-    currency: { type: String, enum: ["BDT"], required: true, default: "BDT" },
+    amountTotal: { type: Number, min: 0 },
+    currency: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      minlength: 3,
+      maxlength: 10,
+      required: true,
+      default: "BDT",
+    },
     status: {
       type: String,
       enum: paymentStatuses,
@@ -45,8 +76,13 @@ const paymentSchema = new Schema<PaymentRecord>(
       default: "UNPAID",
       index: true,
     },
-    method: { type: String, enum: ["CASH", "CARD", "SSL_COMMERZ"] },
+    paymentStatus: { type: String, trim: true, maxlength: 50 },
+    method: { type: String, enum: paymentMethods },
     gatewayReference: { type: String, trim: true, maxlength: 200 },
+    sessionId: { type: String, trim: true, maxlength: 255 },
+    customerEmail: { type: String, trim: true, lowercase: true, maxlength: 320 },
+    paymentIntent: { type: String, trim: true, maxlength: 255 },
+    subscriptionId: { type: String, trim: true, maxlength: 255, index: true },
     statusHistory: {
       type: [
         new Schema(
@@ -65,6 +101,14 @@ const paymentSchema = new Schema<PaymentRecord>(
   { timestamps: true },
 );
 
+paymentSchema.index(
+  { requestId: 1 },
+  { unique: true, partialFilterExpression: { requestId: { $type: "objectId" } } },
+);
+paymentSchema.index(
+  { sessionId: 1 },
+  { unique: true, partialFilterExpression: { sessionId: { $type: "string" } } },
+);
 paymentSchema.index({ customerId: 1, createdAt: -1 });
 
 export const Payment =

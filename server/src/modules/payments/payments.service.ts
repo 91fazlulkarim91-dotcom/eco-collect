@@ -1,11 +1,123 @@
 import mongoose from "mongoose";
+import type Stripe from "stripe";
 import { AppError } from "../../utils/app-error.js";
 import { escapeRegex, getListOptions } from "../../utils/list-query.js";
+import { serializeRecord } from "../../utils/serialize.js";
 import type { UserRole } from "../users/user-role.js";
 import { createNotification } from "../notifications/notifications.service.js";
 import { CollectionRequest } from "../requests/request.model.js";
-import { Payment, type PaymentStatus } from "./payment.model.js";
+import {
+  Payment,
+  type PaymentMethod,
+  type PaymentStatus,
+} from "./payment.model.js";
 import type { PaymentListInput } from "./payments.validation.js";
+
+const eligibleSubscriptionStatuses = new Set<string>(["active", "trialing"]);
+
+export function isEligibleSubscriptionStatus(status: string): boolean {
+  return eligibleSubscriptionStatuses.has(status);
+}
+
+export interface StripeCheckoutVerificationInput {
+  id: string;
+  status: string | null;
+  mode: string;
+  payment_status: string;
+  client_reference_id?: string | null;
+  metadata?: Record<string, string> | null;
+}
+
+export interface StripeSubscriptionVerificationInput {
+  id: string;
+  status: string;
+  metadata?: Record<string, string> | null;
+}
+
+export function validateStripeCheckoutSessionForUser(
+  checkoutSession: StripeCheckoutVerificationInput,
+  subscription: StripeSubscriptionVerificationInput | null,
+  authenticatedUserId: string,
+): void {
+  if (checkoutSession.status === "expired") {
+    throw new AppError(
+      400,
+      "CHECKOUT_SESSION_EXPIRED",
+      "This Stripe Checkout session has expired.",
+    );
+  }
+
+  if (checkoutSession.mode !== "subscription") {
+    throw new AppError(
+      400,
+      "INVALID_CHECKOUT_MODE",
+      "This checkout session is not a subscription payment.",
+    );
+  }
+
+  const metadataUserId = checkoutSession.metadata?.userId;
+  if (!metadataUserId || metadataUserId !== authenticatedUserId) {
+    throw new AppError(
+      403,
+      "PAYMENT_OWNERSHIP_MISMATCH",
+      "This checkout session does not belong to the authenticated user.",
+    );
+  }
+
+  if (
+    checkoutSession.client_reference_id &&
+    checkoutSession.client_reference_id !== authenticatedUserId
+  ) {
+    throw new AppError(
+      403,
+      "PAYMENT_OWNERSHIP_MISMATCH",
+      "This checkout session does not belong to the authenticated user.",
+    );
+  }
+
+  if (checkoutSession.status !== "complete") {
+    throw new AppError(
+      400,
+      "CHECKOUT_NOT_COMPLETE",
+      "This Stripe Checkout session has not been completed yet.",
+    );
+  }
+
+  if (checkoutSession.payment_status !== "paid") {
+    throw new AppError(
+      400,
+      "PAYMENT_NOT_PAID",
+      "This checkout session has not been paid.",
+    );
+  }
+
+  if (!subscription) {
+    throw new AppError(
+      400,
+      "SUBSCRIPTION_NOT_FOUND",
+      "No subscription was found on this checkout session.",
+    );
+  }
+
+  if (
+    subscription.metadata?.userId &&
+    subscription.metadata.userId !== authenticatedUserId
+  ) {
+    throw new AppError(
+      403,
+      "SUBSCRIPTION_OWNERSHIP_MISMATCH",
+      "This subscription does not belong to the authenticated user.",
+    );
+  }
+
+  if (!isEligibleSubscriptionStatus(subscription.status)) {
+    throw new AppError(
+      409,
+      "SUBSCRIPTION_NOT_ACTIVE",
+      `Subscription status "${subscription.status}" is not eligible for Premium access.`,
+    );
+  }
+}
 
 export function canTransitionPayment(
   current: PaymentStatus,
@@ -72,7 +184,7 @@ export async function updatePaymentStatus(
   adminId: string,
   input: {
     status: PaymentStatus;
-    method?: "CASH" | "CARD" | "SSL_COMMERZ" | undefined;
+    method?: PaymentMethod | undefined;
     gatewayReference?: string | undefined;
   },
 ) {
@@ -122,4 +234,239 @@ export async function updatePaymentStatus(
     await session.endSession();
   }
   return payment.toObject();
+}
+
+function getStripeErrorType(error: unknown): string | undefined {
+  if (typeof error === "object" && error !== null && "type" in error) {
+    return typeof error.type === "string" ? error.type : undefined;
+  }
+  return undefined;
+}
+
+function getSubscriptionPeriodEndIso(subscription: Stripe.Subscription): string | null {
+  const firstItem = subscription.items.data[0];
+  const itemPeriodEnd =
+    firstItem && "current_period_end" in firstItem
+      ? firstItem.current_period_end
+      : undefined;
+  const rootPeriodEnd =
+    "current_period_end" in subscription
+      ? subscription.current_period_end
+      : undefined;
+  const periodEndUnix =
+    typeof itemPeriodEnd === "number"
+      ? itemPeriodEnd
+      : typeof rootPeriodEnd === "number"
+        ? rootPeriodEnd
+        : null;
+  return periodEndUnix !== null ? new Date(periodEndUnix * 1000).toISOString() : null;
+}
+
+function isDuplicateKeyError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === 11000
+  );
+}
+
+function buildUserFilter(userId: string): Record<string, unknown> {
+  if (mongoose.Types.ObjectId.isValid(userId)) {
+    return {
+      $or: [
+        { _id: new mongoose.Types.ObjectId(userId) },
+        { _id: userId },
+        { id: userId },
+      ],
+    };
+  }
+  return { $or: [{ _id: userId }, { id: userId }] };
+}
+
+export async function verifyStripePayment(userId: string, sessionId: string) {
+  const database = mongoose.connection.db;
+  if (!database) {
+    throw new AppError(
+      503,
+      "DATABASE_UNAVAILABLE",
+      "Database connection is not ready.",
+    );
+  }
+
+  let stripeClient: Stripe;
+  try {
+    const stripeModule = await import("../../config/stripe.js");
+    stripeClient = stripeModule.stripe;
+  } catch (error) {
+    console.error("Stripe configuration error:", error);
+    throw new AppError(
+      503,
+      "STRIPE_NOT_CONFIGURED",
+      "Stripe payment verification is not configured on the server.",
+    );
+  }
+
+  let checkoutSession: Stripe.Checkout.Session;
+  try {
+    checkoutSession = await stripeClient.checkout.sessions.retrieve(sessionId, {
+      expand: ["subscription", "payment_intent"],
+    });
+  } catch (error) {
+    if (getStripeErrorType(error) === "StripeInvalidRequestError") {
+      throw new AppError(
+        404,
+        "CHECKOUT_SESSION_NOT_FOUND",
+        "The provided Stripe Checkout session could not be found.",
+      );
+    }
+    throw error;
+  }
+
+  let subscription: Stripe.Subscription | null = null;
+  if (checkoutSession.subscription) {
+    if (typeof checkoutSession.subscription === "string") {
+      subscription = await stripeClient.subscriptions.retrieve(
+        checkoutSession.subscription,
+      );
+    } else {
+      subscription = checkoutSession.subscription;
+    }
+  }
+
+  validateStripeCheckoutSessionForUser(checkoutSession, subscription, userId);
+
+  const verifiedSubscription = subscription!;
+  const paymentIntentId =
+    typeof checkoutSession.payment_intent === "string"
+      ? checkoutSession.payment_intent
+      : checkoutSession.payment_intent?.id;
+  const customerEmail =
+    checkoutSession.customer_details?.email ??
+    checkoutSession.customer_email ??
+    undefined;
+  const amountTotal = checkoutSession.amount_total ?? 0;
+  const currency = (checkoutSession.currency ?? "USD").toUpperCase();
+  const usersCollection = database.collection("user");
+  const userFilter = buildUserFilter(userId);
+  const now = new Date();
+
+  let savedPayment: Record<string, unknown> | null = null;
+  let alreadyVerified = false;
+  let premiumSince = now;
+
+  const dbSession = await mongoose.startSession();
+  try {
+    await dbSession.withTransaction(async () => {
+      const existingUser = await usersCollection.findOne(userFilter, {
+        session: dbSession,
+      });
+      if (!existingUser) {
+        throw new AppError(404, "USER_NOT_FOUND", "User account not found.");
+      }
+
+      if (existingUser.premiumSince instanceof Date) {
+        premiumSince = existingUser.premiumSince;
+      } else if (
+        typeof existingUser.premiumSince === "string" &&
+        !Number.isNaN(Date.parse(existingUser.premiumSince))
+      ) {
+        premiumSince = new Date(existingUser.premiumSince);
+      }
+
+      await usersCollection.updateOne(
+        userFilter,
+        {
+          $set: {
+            isPremium: true,
+            subscriptionId: verifiedSubscription.id,
+            subscriptionStatus: verifiedSubscription.status,
+            premiumSince,
+            updatedAt: now,
+          },
+        },
+        { session: dbSession },
+      );
+
+      const existingPayment = await Payment.findOne({ sessionId: checkoutSession.id })
+        .session(dbSession)
+        .lean();
+
+      if (existingPayment) {
+        alreadyVerified = true;
+        savedPayment = serializeRecord(existingPayment);
+        return;
+      }
+
+      const [createdPayment] = await Payment.create(
+        [
+          {
+            userId,
+            customerId: userId,
+            paymentType: "SUBSCRIPTION",
+            sessionId: checkoutSession.id,
+            ...(customerEmail ? { customerEmail } : {}),
+            ...(paymentIntentId ? { paymentIntent: paymentIntentId } : {}),
+            amount: amountTotal / 100,
+            amountTotal,
+            currency,
+            status: "PAID",
+            paymentStatus: checkoutSession.payment_status,
+            method: "STRIPE",
+            gatewayReference: paymentIntentId ?? checkoutSession.id,
+            subscriptionId: verifiedSubscription.id,
+            statusHistory: [
+              {
+                status: "PAID",
+                actorId: userId,
+                changedAt: now,
+              },
+            ],
+          },
+        ],
+        { session: dbSession },
+      );
+
+      savedPayment = serializeRecord(createdPayment!.toObject());
+
+      await createNotification({
+        userId,
+        type: "PAYMENT",
+        title: "Premium subscription activated",
+        message: "Your Stripe payment was verified and Premium access is now active.",
+        resourceId: createdPayment!.id,
+        session: dbSession,
+      });
+    });
+  } catch (error) {
+    if (isDuplicateKeyError(error)) {
+      const existingPayment = await Payment.findOne({
+        sessionId: checkoutSession.id,
+      }).lean();
+      if (existingPayment) {
+        alreadyVerified = true;
+        savedPayment = serializeRecord(existingPayment);
+      } else {
+        throw error;
+      }
+    } else {
+      throw error;
+    }
+  } finally {
+    await dbSession.endSession();
+  }
+
+  return {
+    verified: true,
+    alreadyVerified,
+    payment: savedPayment,
+    subscription: {
+      isPremium: true,
+      subscriptionId: verifiedSubscription.id,
+      subscriptionStatus: verifiedSubscription.status,
+      premiumSince: premiumSince.toISOString(),
+      currentPeriodEnd: getSubscriptionPeriodEndIso(verifiedSubscription),
+      cancelAtPeriodEnd: Boolean(verifiedSubscription.cancel_at_period_end),
+    },
+  };
 }
