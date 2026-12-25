@@ -8,7 +8,7 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
     "bootstrap:admin": "tsx src/scripts/bootstrap-admin.ts",
-    "test": "npm run build && node --test dist/middleware/authenticate.test.js dist/middleware/authorize.test.js dist/modules/users/operator.validation.test.js dist/modules/requests/requests.service.test.js dist/modules/requests/requests.validation.test.js dist/modules/payments/payments.service.test.js dist/modules/uploads/uploads.service.test.js",
+    "test": "npm run build && node --test dist/middleware/authenticate.test.js dist/middleware/authorize.test.js dist/modules/users/operator.validation.test.js dist/modules/requests/requests.service.test.js dist/modules/requests/requests.validation.test.js dist/modules/payments/payments.service.test.js dist/modules/payments/stripe-webhook.service.test.js dist/modules/uploads/uploads.service.test.js",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },

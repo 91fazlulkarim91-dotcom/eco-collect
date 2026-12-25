@@ -74,6 +74,14 @@ export function createAuth(database: Db, client: MongoClient) {
             output: z.string().optional(),
           },
         },
+        stripeCustomerId: {
+          type: "string",
+          required: false,
+          input: false,
+          validator: {
+            output: z.string().optional(),
+          },
+        },
         premiumSince: {
           type: "date",
           required: false,

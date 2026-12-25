@@ -16,6 +16,7 @@ import { createNotificationsRouter } from "./modules/notifications/notifications
 import { verifyStripePaymentController } from "./modules/payments/payments.controller.js";
 import { createPaymentsRouter } from "./modules/payments/payments.routes.js";
 import { verifyStripePaymentSchema } from "./modules/payments/payments.validation.js";
+import { stripeWebhookController } from "./modules/payments/stripe-webhook.controller.js";
 import { createRecyclingRouter } from "./modules/recycling/recycling.routes.js";
 import { createRequestsRouter } from "./modules/requests/requests.routes.js";
 import { createUploadsRouter } from "./modules/uploads/uploads.routes.js";
@@ -29,6 +30,13 @@ export function createApp(auth: BetterAuthInstance) {
   app.use(cors({ origin: env.clientOrigin, credentials: true }));
 
   registerAuthRoutes(app, auth);
+
+  // Stripe webhook MUST receive the unmodified raw body before express.json().
+  app.post(
+    "/api/payments/webhook",
+    express.raw({ type: "application/json", limit: "2mb" }),
+    stripeWebhookController,
+  );
 
   app.use(express.json({ limit: "1mb" }));
 

@@ -31,6 +31,8 @@ export interface PaymentRecord {
   method?: PaymentMethod;
   gatewayReference?: string;
   sessionId?: string;
+  invoiceId?: string;
+  stripeEventId?: string;
   customerEmail?: string;
   paymentIntent?: string;
   subscriptionId?: string;
@@ -80,6 +82,8 @@ const paymentSchema = new Schema<PaymentRecord>(
     method: { type: String, enum: paymentMethods },
     gatewayReference: { type: String, trim: true, maxlength: 200 },
     sessionId: { type: String, trim: true, maxlength: 255 },
+    invoiceId: { type: String, trim: true, maxlength: 255 },
+    stripeEventId: { type: String, trim: true, maxlength: 255 },
     customerEmail: { type: String, trim: true, lowercase: true, maxlength: 320 },
     paymentIntent: { type: String, trim: true, maxlength: 255 },
     subscriptionId: { type: String, trim: true, maxlength: 255, index: true },
@@ -108,6 +112,14 @@ paymentSchema.index(
 paymentSchema.index(
   { sessionId: 1 },
   { unique: true, partialFilterExpression: { sessionId: { $type: "string" } } },
+);
+paymentSchema.index(
+  { invoiceId: 1 },
+  { unique: true, partialFilterExpression: { invoiceId: { $type: "string" } } },
+);
+paymentSchema.index(
+  { paymentIntent: 1 },
+  { unique: true, partialFilterExpression: { paymentIntent: { $type: "string" } } },
 );
 paymentSchema.index({ customerId: 1, createdAt: -1 });
 

@@ -136,7 +136,9 @@ export async function listRequests(
     .select("requestId status")
     .lean();
   const paymentStatuses = new Map(
-    paymentRecords.map((payment) => [payment.requestId.toString(), payment.status]),
+    paymentRecords.flatMap((payment) =>
+      payment.requestId ? [[payment.requestId.toString(), payment.status] as const] : [],
+    ),
   );
   return {
     rows: rows.map((row) => ({

@@ -374,6 +374,11 @@ export async function verifyStripePayment(userId: string, sessionId: string) {
         premiumSince = new Date(existingUser.premiumSince);
       }
 
+      const stripeCustomerId =
+        typeof checkoutSession.customer === "string"
+          ? checkoutSession.customer
+          : checkoutSession.customer?.id;
+
       await usersCollection.updateOne(
         userFilter,
         {
@@ -382,6 +387,7 @@ export async function verifyStripePayment(userId: string, sessionId: string) {
             subscriptionId: verifiedSubscription.id,
             subscriptionStatus: verifiedSubscription.status,
             premiumSince,
+            ...(stripeCustomerId ? { stripeCustomerId } : {}),
             updatedAt: now,
           },
         },
