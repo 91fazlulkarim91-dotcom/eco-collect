@@ -9,6 +9,7 @@ export interface CategoryRecord {
   unit: "KG" | "BAG" | "PIECE";
   unitPrice: number;
   imageUrl?: string;
+  acceptedWasteExamples?: string[];
   icon?: string;
   isActive: boolean;
   sortOrder: number;
@@ -34,6 +35,15 @@ const categorySchema = new Schema<CategoryRecord>(
     },
     unitPrice: { type: Number, min: 0, required: true, default: 0 },
     imageUrl: { type: String, trim: true, maxlength: 2048 },
+    acceptedWasteExamples: {
+      type: [String],
+      default: [],
+      validate: [
+        (values: string[]) =>
+          values.every((value) => value.trim().length > 0 && value.length <= 100),
+        "Accepted examples must be non-empty strings up to 100 characters.",
+      ],
+    },
     icon: { type: String, trim: true, maxlength: 40 },
     isActive: { type: Boolean, required: true, default: true },
     sortOrder: { type: Number, required: true, default: 0 },

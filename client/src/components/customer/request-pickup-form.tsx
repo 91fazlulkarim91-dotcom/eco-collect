@@ -12,27 +12,42 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useCallback, useMemo, useState, type ChangeEvent } from "react";
+import { useCallback, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { FormField, Input } from "@/components/ui/input";
+import { FormField } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useAsyncResource } from "@/hooks/use-async-resource";
 import {
   createCustomerRequest,
   fetchActiveAreas,
   fetchActiveCategories,
   uploadWasteImage,
-  type CustomerArea,
   type CustomerCategory,
 } from "@/services/customer-api";
 import { CustomerEmpty, CustomerError, formatBdt } from "./customer-shared";
+import { ApiRequestError } from "@/services/api-client";
 
 type ItemDetails = {
   quantityKg: string;
   description: string;
   imageUrl?: string;
 };
+
+const pickupDetailsSchema = z.object({
+  areaId: z.string().min(1, "Choose an active pickup service area."),
+  address: z.string().trim().min(5, "Enter a pickup address of at least 5 characters."),
+  pickupDate: z.string()
+    .min(1, "Choose a preferred pickup date.")
+    .refine((value) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00`)), "Choose a valid pickup date.")
+    .refine((value) => value >= getTodayDate(), "Choose today or a future date."),
+  timeSlot: z.enum(["09:00-12:00", "12:00-15:00", "15:00-18:00"]).or(z.literal(""))
+    .refine((value) => value !== "", "Choose a preferred time slot."),
+});
+
+type PickupField = keyof z.infer<typeof pickupDetailsSchema>;
 
 const timeSlots = [
   { value: "09:00-12:00", label: "Morning", hours: "9:00 AM – 12:00 PM" },
@@ -57,13 +72,18 @@ function getTodayDate() {
 function RequestPickupForm() {
   const router = useRouter();
   const loadOptions = useCallback(async () => {
-    const [categories, areas] = await Promise.all([
+    const [categories, firstAreas] = await Promise.all([
       fetchActiveCategories(),
-      fetchActiveAreas(),
+      fetchActiveAreas({ page: 1 }),
     ]);
+    const areas = [...firstAreas.data];
+    for (let page = 2; page <= firstAreas.meta.totalPages; page += 1) {
+      const nextPage = await fetchActiveAreas({ page });
+      areas.push(...nextPage.data);
+    }
     return {
       categories: categories.data.filter((category) => category.isActive),
-      areas: areas.data.filter((area) => area.isActive),
+      areas: areas.filter((area) => area.isActive),
     };
   }, []);
   const { data: options, loading, error: optionsError, reload } =
@@ -80,7 +100,10 @@ function RequestPickupForm() {
   const [uploadingId, setUploadingId] = useState("");
   const [uploadError, setUploadError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  const submissionKeyRef = useRef("");
   const [submitError, setSubmitError] = useState("");
+  const [pickupErrors, setPickupErrors] = useState<Partial<Record<PickupField, string>>>({});
 
   const selectedCategories = useMemo(
     () => options?.categories.filter((category) => selectedIds.includes(category.id)) ?? [],
@@ -93,6 +116,7 @@ function RequestPickupForm() {
   const selectedArea = options?.areas.find((area) => area.id === areaId);
 
   function toggleCategory(categoryId: string) {
+    submissionKeyRef.current = "";
     setSelectedIds((current) =>
       current.includes(categoryId)
         ? current.filter((id) => id !== categoryId)
@@ -109,6 +133,7 @@ function updateDetail(
   field: keyof ItemDetails,
   value: string,
 ) {
+  submissionKeyRef.current = "";
   setDetails((current) => ({
     ...current,
     [categoryId]: {
@@ -161,18 +186,65 @@ function updateDetail(
         !uploadingId
       );
     }
-    if (step === 3) {
-      return Boolean(
-        areaId &&
-          address.trim().length >= 5 &&
-          pickupDate >= getTodayDate() &&
-          timeSlot,
-      );
+    return true;
+  }
+
+  function validatePickupDetails() {
+    const result = pickupDetailsSchema.safeParse({ areaId, address, pickupDate, timeSlot });
+    const nextErrors: Partial<Record<PickupField, string>> = {};
+    if (!result.success) {
+      for (const issue of result.error.issues) {
+        const field = issue.path[0];
+        if ((field === "areaId" || field === "address" || field === "pickupDate" || field === "timeSlot") && !nextErrors[field]) {
+          nextErrors[field] = issue.message;
+        }
+      }
+    }
+    if (areaId && !options?.areas.some((area) => area.id === areaId && area.isActive)) {
+      nextErrors.areaId = "Choose an active pickup service area from the list.";
+    }
+    if (!nextErrors.pickupDate && !nextErrors.timeSlot && pickupDate === getTodayDate() && timeSlot) {
+      const startsAt = new Date(`${pickupDate}T${timeSlot.slice(0, 5)}:00`);
+      if (startsAt.getTime() <= Date.now()) {
+        nextErrors.timeSlot = "That pickup slot has already started. Choose a later slot or date.";
+      }
+    }
+    setPickupErrors(nextErrors);
+    const firstInvalid = (["areaId", "address", "pickupDate", "timeSlot"] as const)
+      .find((field) => Boolean(nextErrors[field]));
+    if (firstInvalid) {
+      const selectors: Record<PickupField, string> = {
+        areaId: '[aria-label="Pickup Service Area"]',
+        address: "#pickup-address",
+        pickupDate: "#pickup-date",
+        timeSlot: "#pickup-time-slot",
+      };
+      requestAnimationFrame(() => {
+        const element = document.querySelector<HTMLElement>(selectors[firstInvalid]);
+        element?.scrollIntoView({ behavior: "smooth", block: "center" });
+        element?.focus({ preventScroll: true });
+      });
+      return false;
     }
     return true;
   }
 
+  function updatePickupField(field: PickupField, value: string) {
+    submissionKeyRef.current = "";
+    const clearRelatedTimeError = field === "pickupDate" || field === "timeSlot";
+    if (field === "areaId") setAreaId(value);
+    if (field === "address") setAddress(value);
+    if (field === "pickupDate") setPickupDate(value);
+    if (field === "timeSlot") setTimeSlot(value as typeof timeSlot);
+    setPickupErrors((current) => ({
+      ...current,
+      [field]: undefined,
+      ...(clearRelatedTimeError ? { timeSlot: undefined } : {}),
+    }));
+  }
+
   function continueStep() {
+    if (step === 3 && !validatePickupDetails()) return;
     if (canContinue()) {
       setSubmitError("");
       setStep((current) => Math.min(current + 1, stepTitles.length));
@@ -180,15 +252,19 @@ function updateDetail(
   }
 
   async function submitRequest() {
-    if (!timeSlot || !pickupDate) return;
+    if (submittingRef.current || !timeSlot || !pickupDate) return;
+    submittingRef.current = true;
     setSubmitting(true);
     setSubmitError("");
+    const idempotencyKey = submissionKeyRef.current || crypto.randomUUID();
+    submissionKeyRef.current = idempotencyKey;
     try {
       const startTime = timeSlot.slice(0, 5);
       const requestedPickupAt = new Date(
         `${pickupDate}T${startTime}:00`,
       ).toISOString();
       const request = await createCustomerRequest({
+        submissionKey: idempotencyKey,
         items: selectedCategories.map((category) => ({
           categoryId: category.id,
           quantityKg: Number(details[category.id]?.quantityKg),
@@ -207,10 +283,16 @@ function updateDetail(
       });
       router.push(`/dashboard/requests/${encodeURIComponent(request.id)}`);
     } catch (cause) {
-      setSubmitError(
-        cause instanceof Error ? cause.message : "Your request could not be submitted.",
-      );
+      const message = cause instanceof ApiRequestError
+        ? cause.message
+        : cause instanceof TypeError
+          ? "We could not reach the EcoCollect server. Check your connection and retry; duplicate submission protection is active."
+          : cause instanceof Error && cause.name === "ZodError"
+            ? "The server returned an unexpected response. You can retry safely; duplicate submission protection is active."
+            : "Your request could not be submitted. Please retry in a moment.";
+      setSubmitError(message);
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   }
@@ -284,14 +366,15 @@ function updateDetail(
                         }`}
                       >
                         <span className="flex min-w-0 items-center gap-3">
-                          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-50 text-primary">
-                            <Recycle aria-hidden="true" className="size-5" />
+                          <span className="relative grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl bg-emerald-50 text-primary">
+                            {category.imageUrl ? <Image src={category.imageUrl} alt="" fill sizes="48px" unoptimized className="object-cover" /> : <Recycle aria-hidden="true" className="size-5" />}
                           </span>
                           <span className="min-w-0">
                             <span className="block font-semibold">{category.name}</span>
                             <span className="mt-1 line-clamp-2 block text-xs text-muted-foreground">
                               {category.description}
                             </span>
+                            {category.acceptedWasteExamples?.length ? <span className="mt-1 line-clamp-1 block text-[11px] text-muted-foreground">Examples: {category.acceptedWasteExamples.join(", ")}</span> : null}
                           </span>
                         </span>
                         <span className="shrink-0 text-right">
@@ -419,30 +502,35 @@ function updateDetail(
 
           {step === 3 ? (
             <div className="grid gap-4 sm:grid-cols-2">
-              <label className="grid gap-2 text-sm font-medium sm:col-span-2">
-                Active service area
-                <select
-                  required
-                  value={areaId}
-                  onChange={(event) => setAreaId(event.target.value)}
-                  className="h-11 rounded-xl border border-input bg-card px-3 text-sm"
-                >
-                  <option value="">Choose your service area</option>
-                  {options.areas.map((area: CustomerArea) => (
-                    <option key={area.id} value={area.id}>
-                      {area.name}, {area.city} · {area.district}
-                    </option>
-                  ))}
-                </select>
-                {options.areas.length === 0 ? (
-                  <span className="text-xs text-destructive">No active service areas are available.</span>
-                ) : null}
-              </label>
+              <div className="grid gap-4 sm:col-span-2">
+                {options.areas.length ? (
+                  <SearchableSelect
+                    label="Pickup Service Area"
+                    value={areaId}
+                    onChange={(value) => updatePickupField("areaId", value)}
+                    placeholder="Search your Thana / Upazila..."
+                    error={pickupErrors.areaId}
+                    options={options.areas.map((area) => ({
+                      value: area.id,
+                      label: `${area.upazila ?? area.name} — ${area.district}`,
+                      searchText: `${area.name} ${area.nameBn ?? ""} ${area.upazilaNameBn ?? ""} ${area.districtBn ?? ""} ${area.district}`,
+                    }))}
+                  />
+                ) : (
+                  <div className="rounded-xl border border-border bg-muted/30 p-4">
+                    <p className="font-medium">No active pickup service areas are available.</p>
+                    <p className="mt-1 text-sm text-muted-foreground">Please check again later or contact EcoCollect support.</p>
+                  </div>
+                )}
+              </div>
               <label className="grid gap-2 text-sm font-medium sm:col-span-2">
                 Pickup address
                 <textarea
                   value={address}
-                  onChange={(event) => setAddress(event.target.value)}
+                  onChange={(event) => updatePickupField("address", event.target.value)}
+                  id="pickup-address"
+                  aria-invalid={Boolean(pickupErrors.address)}
+                  aria-describedby={pickupErrors.address ? "pickup-address-error" : undefined}
                   required
                   minLength={5}
                   maxLength={500}
@@ -450,23 +538,29 @@ function updateDetail(
                   placeholder="House, road, neighborhood and any useful directions"
                   className="w-full resize-y rounded-xl border border-input bg-card px-3.5 py-3 text-sm outline-none focus-visible:border-emerald focus-visible:ring-4 focus-visible:ring-emerald/15"
                 />
+                {pickupErrors.address ? <p id="pickup-address-error" role="alert" className="text-xs text-destructive sm:col-span-2">{pickupErrors.address}</p> : null}
               </label>
               <FormField
                 label="Preferred date"
+                id="pickup-date"
                 type="date"
                 min={getTodayDate()}
                 value={pickupDate}
-                onChange={(event) => setPickupDate(event.target.value)}
+                onChange={(event) => updatePickupField("pickupDate", event.target.value)}
+                error={pickupErrors.pickupDate}
                 required
               />
               <label className="grid gap-2 text-sm font-medium">
                 Preferred time slot
                 <select
+                  id="pickup-time-slot"
                   required
                   value={timeSlot}
                   onChange={(event) =>
-                    setTimeSlot(event.target.value as typeof timeSlot)
+                    updatePickupField("timeSlot", event.target.value)
                   }
+                  aria-invalid={Boolean(pickupErrors.timeSlot)}
+                  aria-describedby={pickupErrors.timeSlot ? "pickup-time-slot-error" : undefined}
                   className="h-11 rounded-xl border border-input bg-card px-3 text-sm"
                 >
                   <option value="">Choose a time</option>
@@ -476,12 +570,16 @@ function updateDetail(
                     </option>
                   ))}
                 </select>
+                {pickupErrors.timeSlot ? <p id="pickup-time-slot-error" role="alert" className="text-xs text-destructive">{pickupErrors.timeSlot}</p> : null}
               </label>
               <label className="grid gap-2 text-sm font-medium sm:col-span-2">
                 Pickup instructions (optional)
                 <textarea
                   value={instructions}
-                  onChange={(event) => setInstructions(event.target.value)}
+                  onChange={(event) => {
+                    submissionKeyRef.current = "";
+                    setInstructions(event.target.value);
+                  }}
                   maxLength={1000}
                   rows={3}
                   placeholder="Gate code, contact preference or access instructions"
@@ -490,7 +588,7 @@ function updateDetail(
               </label>
               {selectedArea ? (
                 <p className="text-xs text-muted-foreground sm:col-span-2">
-                  Service in {selectedArea.name}, {selectedArea.city}
+                  Service in {selectedArea.upazila ?? selectedArea.name}, {selectedArea.district}
                   {selectedArea.postalCodes.length
                     ? ` · postal codes ${selectedArea.postalCodes.join(", ")}`
                     : ""}
@@ -529,7 +627,7 @@ function updateDetail(
                     <span className="text-muted-foreground">Pickup area</span>
                     <span className="text-right font-medium">
                       {selectedArea
-                        ? `${selectedArea.name}, ${selectedArea.city}`
+                        ? `${selectedArea.upazila ?? selectedArea.name} — ${selectedArea.district}`
                         : "Select an area"}
                     </span>
                   </div>
@@ -601,7 +699,7 @@ function updateDetail(
               <Button
                 type="button"
                 onClick={continueStep}
-                disabled={!canContinue()}
+                disabled={step !== 3 && !canContinue()}
               >
                 Continue
                 <ArrowRight aria-hidden="true" />

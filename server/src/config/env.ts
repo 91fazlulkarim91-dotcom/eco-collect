@@ -28,7 +28,7 @@ const environmentSchema = z.object({
   GEMINI_MODEL: z
     .string()
     .regex(/^[A-Za-z0-9._-]+$/)
-    .default("gemini-2.5-flash"),
+    .default("gemini-3.8-flash"),
   CLOUDINARY_CLOUD_NAME: z.string().trim().optional().transform((value) => value || undefined),
   CLOUDINARY_API_KEY: z.string().trim().optional().transform((value) => value || undefined),
   CLOUDINARY_API_SECRET: z.string().trim().optional().transform((value) => value || undefined),

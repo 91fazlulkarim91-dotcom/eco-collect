@@ -15,11 +15,11 @@ const categoryFields = {
   description: z.string().trim().min(2).max(500),
   unit: z.enum(["KG", "BAG", "PIECE"]),
   unitPrice: z.number().finite().positive().max(1_000_000),
-  imageUrl: z
-    .url()
-    .max(2048)
-    .refine((value) => ["http:", "https:"].includes(new URL(value).protocol))
-    .optional(),
+  imageUrl: z.union([
+    z.url().max(2048).refine((value) => ["http:", "https:"].includes(new URL(value).protocol)),
+    z.string().regex(/^\/category-images\/[a-z0-9-]+\.svg$/).max(2048),
+  ]).optional(),
+  acceptedWasteExamples: z.array(z.string().trim().min(1).max(100)).max(20).optional(),
   icon: z.string().trim().min(1).max(40).optional(),
   isActive: z.boolean(),
   sortOrder: z.number().int().min(0).max(100_000),

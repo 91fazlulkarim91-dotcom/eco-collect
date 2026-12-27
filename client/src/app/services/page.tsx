@@ -11,6 +11,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { PageHero } from "@/components/public/page-hero";
 import { PublicLayout } from "@/components/public/public-layout";
 import { SectionHeading } from "@/components/public/section-heading";
+import { CategoryGrid } from "@/components/public/category-grid";
 
 export const metadata: Metadata = {
   title: "Waste Collection & Recycling Services",
@@ -113,6 +114,17 @@ function ServicesPage() {
                 </CardContent>
               </Card>
             ))}
+          </div>
+        </section>
+
+        <section className="bg-white py-16 sm:py-20">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <SectionHeading
+              eyebrow="Available materials"
+              title="Browse active collection categories"
+              description="See current accepted materials and rates loaded from EcoCollect’s category service. Battery and electronic items require careful handling; damaged or leaking hazardous items need specialist local guidance."
+            />
+            <CategoryGrid limit={12} />
           </div>
         </section>
 

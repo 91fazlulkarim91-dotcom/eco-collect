@@ -5,7 +5,10 @@ const wasteCategorySchema = z.object({
   name: z.string().min(1),
   slug: z.string().min(1),
   description: z.string(),
-  imageUrl: z.string().url().optional(),
+  imageUrl: z.string().optional(),
+  acceptedWasteExamples: z.array(z.string()).optional(),
+  unitPrice: z.number().optional(),
+  unit: z.enum(["KG", "BAG", "PIECE"]).optional(),
   icon: z.string().optional(),
   isActive: z.boolean(),
 });

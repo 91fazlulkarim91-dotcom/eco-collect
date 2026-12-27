@@ -16,6 +16,7 @@ const categorySchema = z.object({
   unit: z.enum(["KG", "BAG", "PIECE"]),
   unitPrice: z.number(),
   imageUrl: z.string().optional(),
+  acceptedWasteExamples: z.array(z.string()).optional(),
   isActive: z.boolean(),
 });
 const areaSchema = z.object({
@@ -23,8 +24,33 @@ const areaSchema = z.object({
   name: z.string(),
   city: z.string(),
   district: z.string(),
+  districtBn: z.string().optional(),
   postalCodes: z.array(z.string()),
+  division: z.string().optional(),
+  divisionCode: z.string().optional(),
+  districtCode: z.string().optional(),
+  upazila: z.string().optional(),
+  upazilaCode: z.string().optional(),
+  upazilaNameBn: z.string().optional(),
+  nameBn: z.string().optional(),
   isActive: z.boolean(),
+});
+const locationSchema = z.object({
+  code: z.string(),
+  level: z.enum(["division", "district", "upazila"]),
+  name: z.string(),
+  nameBn: z.string(),
+  slug: z.string(),
+  parentCode: z.string().optional(),
+  divisionCode: z.string().optional(),
+  divisionName: z.string().optional(),
+  divisionNameBn: z.string().optional(),
+  districtCode: z.string().optional(),
+  districtName: z.string().optional(),
+  districtNameBn: z.string().optional(),
+  upazilaCode: z.string().optional(),
+  upazilaName: z.string().optional(),
+  upazilaNameBn: z.string().optional(),
 });
 const requestStatusSchema = z.enum([
   "REQUESTED",
@@ -88,8 +114,13 @@ const customerRequestSchema = z.object({
   areaId: z.string(),
   areaSnapshot: z.object({
     name: z.string(),
+    nameBn: z.string().optional(),
     city: z.string(),
     district: z.string(),
+    districtBn: z.string().optional(),
+    division: z.string().optional(),
+    upazila: z.string().optional(),
+    upazilaNameBn: z.string().optional(),
   }).optional(),
   quantity: z.number(),
   totalPrice: z.number(),
@@ -134,6 +165,7 @@ const customerSummarySchema = z.object({
 
 export type CustomerCategory = z.infer<typeof categorySchema>;
 export type CustomerArea = z.infer<typeof areaSchema>;
+export type AdministrativeLocation = z.infer<typeof locationSchema>;
 export type CustomerRequest = z.infer<typeof customerRequestSchema>;
 export type CustomerPayment = z.infer<typeof paymentSchema>;
 export type CustomerProfile = z.infer<typeof profileSchema>;
@@ -173,11 +205,30 @@ export async function fetchActiveCategories() {
   );
 }
 
-export async function fetchActiveAreas() {
+export async function fetchActiveAreas(params: { divisionCode?: string; districtCode?: string; page?: number; q?: string } = {}) {
   return parsePage(
-    await authenticatedApiRequest("/areas?limit=100&sortBy=name&order=asc"),
+    await authenticatedApiRequest(`/areas/active?${queryString({ limit: 100, sortBy: "name", order: "asc", ...params })}`),
     areaSchema,
   );
+}
+
+async function fetchLocations(path: string) {
+  const response = z.object({ data: z.array(locationSchema) }).parse(
+    await authenticatedApiRequest(path),
+  );
+  return response.data;
+}
+
+export async function fetchDivisions() {
+  return fetchLocations("/locations/divisions");
+}
+
+export async function fetchDistricts(division: string) {
+  return fetchLocations(`/locations/districts?${queryString({ division })}`);
+}
+
+export async function fetchUpazilas(params: { division?: string; district?: string; q?: string } = {}) {
+  return fetchLocations(`/locations/upazilas?${queryString(params)}`);
 }
 
 export async function fetchCustomerDashboardSummary() {
@@ -209,6 +260,7 @@ export async function fetchCustomerRequest(id: string) {
 }
 
 export async function createCustomerRequest(input: {
+  submissionKey?: string;
   items: {
     categoryId: string;
     quantityKg: number;
@@ -216,6 +268,9 @@ export async function createCustomerRequest(input: {
     imageUrl?: string;
   }[];
   areaId: string;
+  divisionCode?: string;
+  districtCode?: string;
+  upazilaCode?: string;
   address: string;
   requestedPickupAt: string;
   timeSlot: "09:00-12:00" | "12:00-15:00" | "15:00-18:00";

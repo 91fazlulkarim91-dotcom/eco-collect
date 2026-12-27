@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   canAssignOperator,
   canRejectRequest,
+  assertAreaAvailable,
   assertCategoryAvailable,
   buildRequestScope,
   canTransitionRequest,
@@ -37,6 +38,12 @@ test("assignment and rejection are limited to pre-collection pending states", ()
   assert.equal(canRejectRequest("REQUESTED"), true);
   assert.equal(canRejectRequest("SCHEDULED"), false);
   assert.equal(canRejectRequest("ASSIGNED"), false);
+});
+
+test("inactive or missing service areas cannot be used for new requests", () => {
+  assert.throws(() => assertAreaAvailable(null), { code: "AREA_UNAVAILABLE" });
+  assert.throws(() => assertAreaAvailable({ isActive: false }), { code: "AREA_UNAVAILABLE" });
+  assert.doesNotThrow(() => assertAreaAvailable({ isActive: true }));
 });
 
 test("record queries are scoped to the authenticated customer or operator", () => {

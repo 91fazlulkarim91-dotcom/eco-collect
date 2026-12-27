@@ -1,7 +1,8 @@
 import mongoose, { type HydratedDocument } from "mongoose";
 import { AppError } from "../../utils/app-error.js";
 import { escapeRegex, getListOptions } from "../../utils/list-query.js";
-import { Area } from "../areas/area.model.js";
+import { Area, type AreaRecord } from "../areas/area.model.js";
+import { AdministrativeLocation } from "../locations/location.model.js";
 import { Category, type CategoryRecord } from "../categories/category.model.js";
 import type { BetterAuthInstance } from "../auth/auth.js";
 import { createNotification } from "../notifications/notifications.service.js";
@@ -32,6 +33,14 @@ export function assertCategoryAvailable(
   }
 }
 
+export function assertAreaAvailable<T extends Pick<AreaRecord, "isActive">>(
+  area: T | null,
+): asserts area is T {
+  if (!area || !area.isActive) {
+    throw new AppError(422, "AREA_UNAVAILABLE", "The collection area is not available.");
+  }
+}
+
 export function canTransitionRequest(
   role: UserRole,
   current: RequestStatus,
@@ -47,7 +56,7 @@ export function canTransitionRequest(
   }
   if (role === "CUSTOMER") {
     return (
-      ["REQUESTED", "APPROVED", "SCHEDULED", "PENDING", "ASSIGNED", "ACCEPTED"].includes(current) &&
+      ["REQUESTED", "APPROVED", "SCHEDULED", "PENDING"].includes(current) &&
       next === "CANCELLED"
     );
   }
@@ -179,6 +188,10 @@ export async function createRequest(
   input: {
     categoryId?: string | undefined;
     areaId: string;
+    submissionKey?: string | undefined;
+    divisionCode?: string | undefined;
+    districtCode?: string | undefined;
+    upazilaCode?: string | undefined;
     quantity?: number | undefined;
     items?: {
       categoryId: string;
@@ -198,11 +211,21 @@ export async function createRequest(
   }
   const customerName = customer.name;
 
+  if (input.submissionKey) {
+    const existing = await CollectionRequest.findOne({
+      customerId: userId,
+      submissionKey: input.submissionKey,
+    }).lean();
+    if (existing) return existing;
+  }
+
   const session = await mongoose.startSession();
   let created: HydratedDocument<RequestRecord> | undefined;
+  let submissionStage = "begin-transaction";
 
   try {
     await session.withTransaction(async () => {
+      submissionStage = "validate-request-items-and-area";
       const requestedItems =
         input.items ??
         (input.categoryId && input.quantity !== undefined
@@ -211,14 +234,14 @@ export async function createRequest(
       if (!requestedItems.length) {
         throw new AppError(400, "REQUEST_ITEMS_REQUIRED", "At least one waste category is required.");
       }
-      const [categories, area] = await Promise.all([
-        Category.find({
-          _id: { $in: requestedItems.map((item) => item.categoryId) },
-        })
-          .session(session)
-          .lean(),
-        Area.findById(input.areaId).session(session).lean(),
-      ]);
+      // MongoDB sessions are not safe for concurrent operations. Keep both reads
+      // in the transaction, but issue them one at a time on the shared session.
+      const categories = await Category.find({
+        _id: { $in: requestedItems.map((item) => item.categoryId) },
+      })
+        .session(session)
+        .lean();
+      const area = await Area.findById(input.areaId).session(session).lean();
       const categoryById = new Map(
         categories.map((category) => [category._id.toString(), category]),
       );
@@ -247,19 +270,38 @@ export async function createRequest(
       if (!firstItem) {
         throw new AppError(400, "REQUEST_ITEMS_REQUIRED", "At least one waste category is required.");
       }
-      if (!area || !area.isActive) {
-        throw new AppError(422, "AREA_UNAVAILABLE", "The collection area is not available.");
+      assertAreaAvailable(area);
+      if (input.divisionCode && input.districtCode) {
+        const district = await AdministrativeLocation.findOne({
+          level: "district",
+          code: input.districtCode.toUpperCase(),
+          parentCode: input.divisionCode.toUpperCase(),
+        }).session(session).lean();
+        if (!district) {
+          throw new AppError(422, "LOCATION_MISMATCH", "The selected district does not belong to the selected division.");
+        }
+        const areaDistrictMatches = area.districtCode
+          ? area.districtCode === district.code
+          : area.district.toLocaleLowerCase() === district.name.toLocaleLowerCase() || area.district === district.nameBn;
+        if (!areaDistrictMatches || (input.upazilaCode && area.upazilaCode !== input.upazilaCode.toUpperCase())) {
+          throw new AppError(422, "AREA_LOCATION_MISMATCH", "The selected service area does not belong to the selected location.");
+        }
+        if (area.divisionCode && area.divisionCode !== input.divisionCode.toUpperCase()) {
+          throw new AppError(422, "AREA_LOCATION_MISMATCH", "The selected service area does not belong to the selected division.");
+        }
       }
 
       const quantity = items.reduce((total, item) => total + item.quantityKg, 0);
       const totalPrice = Math.round(
         items.reduce((total, item) => total + item.estimatedFee, 0) * 100,
       ) / 100;
+      submissionStage = "create-pickup-request";
       const [request] = await CollectionRequest.create(
         [
           {
             customerId: userId,
             customerName,
+            ...(input.submissionKey ? { submissionKey: input.submissionKey } : {}),
             categoryId: firstItem.categoryId,
             areaId: area._id,
             categorySnapshot: firstItem.categorySnapshot,
@@ -273,8 +315,13 @@ export async function createRequest(
             ...(input.timeSlot ? { timeSlot: input.timeSlot } : {}),
             areaSnapshot: {
               name: area.name,
+              ...(area.nameBn || area.upazilaNameBn ? { nameBn: area.nameBn ?? area.upazilaNameBn } : {}),
               city: area.city,
               district: area.district,
+              ...(area.districtBn ? { districtBn: area.districtBn } : {}),
+              ...(area.division ? { division: area.division } : {}),
+              ...(area.upazila ? { upazila: area.upazila } : {}),
+              ...(area.upazilaNameBn ? { upazilaNameBn: area.upazilaNameBn } : {}),
             },
             statusHistory: [{ status: "REQUESTED", actorId: userId, changedAt: new Date() }],
           },
@@ -286,6 +333,7 @@ export async function createRequest(
       }
       created = request;
 
+      submissionStage = "create-unpaid-invoice";
       await Payment.create(
         [
           {
@@ -299,6 +347,7 @@ export async function createRequest(
         ],
         { session },
       );
+      submissionStage = "create-request-notification";
       await createNotification({
         userId,
         type: "REQUEST",
@@ -308,6 +357,21 @@ export async function createRequest(
         session,
       });
     });
+  } catch (error) {
+    if (input.submissionKey && isDuplicateKeyError(error)) {
+      const existing = await CollectionRequest.findOne({
+        customerId: userId,
+        submissionKey: input.submissionKey,
+      }).lean();
+      if (existing) return existing;
+    }
+    console.error("Pickup request submission failed", {
+      stage: submissionStage,
+      customerId: userId,
+      submissionKey: input.submissionKey,
+      error,
+    });
+    throw error;
   } finally {
     await session.endSession();
   }
@@ -316,6 +380,10 @@ export async function createRequest(
     throw new AppError(500, "REQUEST_CREATE_FAILED", "The collection request could not be created.");
   }
   return created.toObject();
+}
+
+function isDuplicateKeyError(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "code" in error && error.code === 11000;
 }
 
 export async function assignRequest(

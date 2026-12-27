@@ -28,6 +28,10 @@ export const createRequestSchema = z
   .object({
     categoryId: objectId.optional(),
     areaId: objectId,
+    submissionKey: z.uuid().optional(),
+    divisionCode: z.string().trim().min(1).max(16).optional(),
+    districtCode: z.string().trim().min(1).max(16).optional(),
+    upazilaCode: z.string().trim().min(1).max(16).optional(),
     quantity: z.number().finite().positive().max(100_000).optional(),
     items: z.array(requestItemSchema).min(1).max(10).optional(),
     address: z.string().trim().min(5).max(500),
@@ -42,6 +46,13 @@ export const createRequestSchema = z
   })
   .strict()
   .superRefine((value, context) => {
+    if (Boolean(value.divisionCode) !== Boolean(value.districtCode)) {
+      context.addIssue({
+        code: "custom",
+        path: [value.divisionCode ? "districtCode" : "divisionCode"],
+        message: "Provide both division and district codes when validating a location path.",
+      });
+    }
     if (value.items) {
       if (!value.timeSlot) {
         context.addIssue({

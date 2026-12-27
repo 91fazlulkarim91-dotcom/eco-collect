@@ -1,6 +1,6 @@
 "use client";
 
-import { Pencil, Plus, Search, ToggleLeft, ToggleRight } from "lucide-react";
+import { Image as ImageIcon, Pencil, Plus, Search, Trash2, ToggleLeft, ToggleRight } from "lucide-react";
 import { useCallback, useState, type FormEvent } from "react";
 import { AdminEmptyState, AdminError, AdminPageHeading, AdminStatus } from "./admin-shared";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { Pagination } from "@/components/ui/pagination";
 import { TableSkeleton } from "@/components/ui/skeleton";
 import {
   fetchAdminCategories,
+  deleteCategory,
   saveCategory,
   type AdminCategory,
 } from "@/services/admin-api";
@@ -28,6 +29,7 @@ function CategoryManagement() {
   const [pendingCategory, setPendingCategory] = useState<AdminCategory | null>(
     null,
   );
+  const [pendingDelete, setPendingDelete] = useState<AdminCategory | null>(null);
   const [saving, setSaving] = useState(false);
   const [toggling, setToggling] = useState(false);
   const [actionError, setActionError] = useState("");
@@ -58,6 +60,8 @@ function CategoryManagement() {
     const formData = new FormData(event.currentTarget);
     const imageUrl = String(formData.get("imageUrl") ?? "").trim();
     const icon = String(formData.get("icon") ?? "").trim();
+    const acceptedWasteExamples = String(formData.get("acceptedWasteExamples") ?? "")
+      .split(",").map((example) => example.trim()).filter(Boolean);
 
     try {
       await saveCategory(
@@ -69,6 +73,7 @@ function CategoryManagement() {
           unitPrice: Number(formData.get("unitPrice")),
           ...(imageUrl ? { imageUrl } : {}),
           ...(icon ? { icon } : {}),
+          acceptedWasteExamples,
           isActive: editing?.isActive ?? true,
           sortOrder: Number(formData.get("sortOrder") ?? 0),
         },
@@ -83,6 +88,23 @@ function CategoryManagement() {
       );
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function removeCategory() {
+    if (!pendingDelete) return;
+    setToggling(true);
+    setActionError("");
+    try {
+      await deleteCategory(pendingDelete.id);
+      setNotice("Unused category deleted.");
+      setPendingDelete(null);
+      reload();
+    } catch (cause) {
+      setPendingDelete(null);
+      setActionError(cause instanceof Error ? cause.message : "Could not delete this category.");
+    } finally {
+      setToggling(false);
     }
   }
 
@@ -119,9 +141,15 @@ function CategoryManagement() {
       id: "category",
       header: "Category",
       cell: (category) => (
-        <div className="min-w-[180px]">
-          <p className="font-semibold">{category.name}</p>
-          <p className="mt-1 text-xs text-muted-foreground">{category.slug}</p>
+        <div className="flex min-w-[210px] items-center gap-3">
+          <div aria-hidden="true" className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl bg-secondary text-primary">
+            {category.imageUrl ? <div className="size-full bg-cover bg-center" style={{ backgroundImage: `url("${category.imageUrl}")` }} /> : <ImageIcon className="size-5" />}
+          </div>
+          <div>
+            <p className="font-semibold">{category.name}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{category.slug}</p>
+            <p className="mt-1 line-clamp-1 max-w-sm text-xs text-muted-foreground">{category.description}</p>
+          </div>
         </div>
       ),
     },
@@ -160,6 +188,15 @@ function CategoryManagement() {
             onClick={() => openEdit(category)}
           >
             <Pencil aria-hidden="true" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`Delete unused ${category.name}`}
+            onClick={() => setPendingDelete(category)}
+          >
+            <Trash2 aria-hidden="true" className="text-destructive" />
           </Button>
           <Button
             type="button"
@@ -289,6 +326,13 @@ function CategoryManagement() {
               className="w-full resize-y rounded-xl border border-input bg-card px-3.5 py-3 text-sm outline-none focus-visible:border-emerald focus-visible:ring-4 focus-visible:ring-emerald/15"
             />
           </label>
+          <FormField
+            label="Accepted examples (comma separated)"
+            name="acceptedWasteExamples"
+            defaultValue={editing?.acceptedWasteExamples?.join(", ") ?? ""}
+            maxLength={1000}
+            hint="Shown as sorting guidance on category cards."
+          />
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="grid gap-2 text-sm font-medium">
               Unit
@@ -317,7 +361,7 @@ function CategoryManagement() {
             <FormField
               label="Image URL (optional)"
               name="imageUrl"
-              type="url"
+              type="text"
               defaultValue={editing?.imageUrl ?? ""}
               maxLength={2048}
             />
@@ -368,6 +412,15 @@ function CategoryManagement() {
         confirmLabel={toggling ? "Updating…" : pendingCategory?.isActive ? "Deactivate" : "Activate"}
         destructive={Boolean(pendingCategory?.isActive)}
         onConfirm={() => void toggleCategory()}
+      />
+      <ConfirmationDialog
+        open={Boolean(pendingDelete)}
+        onOpenChange={(open) => { if (!open && !toggling) setPendingDelete(null); }}
+        title="Delete unused category?"
+        description={`${pendingDelete?.name ?? "This category"} will be permanently removed only if no collection request references it.`}
+        confirmLabel={toggling ? "Deleting…" : "Delete category"}
+        destructive
+        onConfirm={() => void removeCategory()}
       />
     </div>
   );

@@ -34,6 +34,7 @@ export interface RequestItemSnapshot {
 
 export interface RequestRecord {
   requestNumber: string;
+  submissionKey?: string;
   customerId: string;
   customerName: string;
   categoryId: Types.ObjectId;
@@ -55,8 +56,13 @@ export interface RequestRecord {
   items?: RequestItemSnapshot[];
   areaSnapshot?: {
     name: string;
+    nameBn?: string;
     city: string;
     district: string;
+    districtBn?: string;
+    division?: string;
+    upazila?: string;
+    upazilaNameBn?: string;
   };
   statusHistory: {
     status: RequestStatus;
@@ -75,6 +81,7 @@ const requestSchema = new Schema<RequestRecord>(
       immutable: true,
       index: true,
     },
+    submissionKey: { type: String, trim: true, maxlength: 64 },
     customerId: { type: String, required: true, index: true },
     customerName: { type: String, required: true, trim: true, maxlength: 100 },
     categoryId: {
@@ -132,8 +139,13 @@ const requestSchema = new Schema<RequestRecord>(
     },
     areaSnapshot: {
       name: { type: String, trim: true, maxlength: 100 },
+      nameBn: { type: String, trim: true, maxlength: 120 },
       city: { type: String, trim: true, maxlength: 100 },
       district: { type: String, trim: true, maxlength: 100 },
+      districtBn: { type: String, trim: true, maxlength: 120 },
+      division: { type: String, trim: true, maxlength: 100 },
+      upazila: { type: String, trim: true, maxlength: 120 },
+      upazilaNameBn: { type: String, trim: true, maxlength: 120 },
     },
     statusHistory: {
       type: [
@@ -161,6 +173,10 @@ requestSchema.pre("validate", function () {
 });
 
 requestSchema.index({ customerId: 1, createdAt: -1 });
+requestSchema.index(
+  { customerId: 1, submissionKey: 1 },
+  { unique: true, partialFilterExpression: { submissionKey: { $type: "string" } } },
+);
 requestSchema.index({ assignedOperatorId: 1, status: 1, requestedPickupAt: 1 });
 
 export const CollectionRequest =

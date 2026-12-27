@@ -9,7 +9,8 @@ import { notFound } from "./middleware/not-found.js";
 import { validateRequest } from "./middleware/validate-request.js";
 import type { BetterAuthInstance } from "./modules/auth/auth.js";
 import { createCategoriesRouter } from "./modules/categories/categories.routes.js";
-import { createAreasRouter } from "./modules/areas/areas.routes.js";
+import { createAdminAreasRouter, createAreasRouter } from "./modules/areas/areas.routes.js";
+import { createLocationsRouter } from "./modules/locations/locations.routes.js";
 import { createAiRouter } from "./modules/ai/ai.routes.js";
 import { createAdminRouter } from "./modules/admin/admin.routes.js";
 import { createNotificationsRouter } from "./modules/notifications/notifications.routes.js";
@@ -52,6 +53,10 @@ export function createApp(auth: BetterAuthInstance) {
   app.use("/api/v1/categories", createCategoriesRouter(auth));
   app.use("/api/v1/admin", createAdminRouter(auth));
   app.use("/api/v1/areas", createAreasRouter(auth));
+  app.use("/api/areas", createAreasRouter(auth));
+  app.use("/api/admin/areas", createAdminAreasRouter(auth));
+  app.use("/api/v1/locations", createLocationsRouter());
+  app.use("/api/locations", createLocationsRouter());
   app.use("/api/v1/requests", createRequestsRouter(auth));
   app.use("/api/v1/uploads", createUploadsRouter(auth));
   app.post(

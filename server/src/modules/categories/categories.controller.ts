@@ -12,6 +12,7 @@ import {
 } from "./categories.validation.js";
 import {
   createCategory,
+  deleteCategory,
   getCategory,
   listCategories,
   updateCategory,
@@ -68,5 +69,12 @@ export const updateCategoryController: RequestHandler = asyncHandler(
     const input = getValidatedInput<z.infer<typeof updateCategorySchema>>(response);
     const category = await updateCategory(getRouteParam(request, "id"), input);
     response.status(200).json({ data: serializeRecord(category) });
+  },
+);
+
+export const deleteCategoryController: RequestHandler = asyncHandler(
+  async (request, response) => {
+    await deleteCategory(getRouteParam(request, "id"));
+    response.status(204).end();
   },
 );

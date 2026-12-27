@@ -19,6 +19,7 @@ const categorySchema = z.object({
   unit: z.enum(["KG", "BAG", "PIECE"]),
   unitPrice: z.number(),
   imageUrl: z.string().optional(),
+  acceptedWasteExamples: z.array(z.string()).optional(),
   icon: z.string().optional(),
   isActive: z.boolean(),
   sortOrder: z.number(),
@@ -31,6 +32,14 @@ const areaSchema = z.object({
   description: z.string().optional(),
   city: z.string(),
   district: z.string(),
+  districtBn: z.string().optional(),
+  nameBn: z.string().optional(),
+  division: z.string().optional(),
+  divisionCode: z.string().optional(),
+  districtCode: z.string().optional(),
+  upazila: z.string().optional(),
+  upazilaCode: z.string().optional(),
+  upazilaNameBn: z.string().optional(),
   postalCodes: z.array(z.string()),
   isActive: z.boolean(),
 });
@@ -87,6 +96,24 @@ const requestSchema = z.object({
 
 export type AdminCategory = z.infer<typeof categorySchema>;
 export type AdminArea = z.infer<typeof areaSchema>;
+export const adminLocationSchema = z.object({
+  code: z.string(),
+  level: z.enum(["division", "district", "upazila"]),
+  name: z.string(),
+  nameBn: z.string(),
+  slug: z.string(),
+  parentCode: z.string().optional(),
+  divisionCode: z.string().optional(),
+  divisionName: z.string().optional(),
+  divisionNameBn: z.string().optional(),
+  districtCode: z.string().optional(),
+  districtName: z.string().optional(),
+  districtNameBn: z.string().optional(),
+  upazilaCode: z.string().optional(),
+  upazilaName: z.string().optional(),
+  upazilaNameBn: z.string().optional(),
+});
+export type AdminLocation = z.infer<typeof adminLocationSchema>;
 export type AdminOperator = z.infer<typeof userSchema>;
 export type AdminRequest = z.infer<typeof requestSchema>;
 export type PageResult<T> = {
@@ -152,6 +179,10 @@ export async function saveCategory(
   );
 }
 
+export async function deleteCategory(id: string) {
+  await adminApiRequest(`/categories/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
 export async function fetchAdminOperators(params: {
   page?: number;
   limit?: number;
@@ -205,11 +236,31 @@ export async function fetchAdminAreas(params: {
   page?: number;
   limit?: number;
   q?: string;
+  divisionCode?: string;
+  districtCode?: string;
+  isActive?: boolean;
 } = {}) {
   return getPage(
-    `/areas/manage?${queryString({ page: 1, limit: 20, ...params })}`,
+    `/areas/manage?${queryString({ page: 1, limit: 20, ...params, isActive: params.isActive === undefined ? undefined : String(params.isActive) })}`,
     areaSchema,
   );
+}
+
+export async function fetchAllAdminAreas(params: { isActive?: boolean } = {}) {
+  const first = await fetchAdminAreas({ page: 1, limit: 100, isActive: params.isActive });
+  const all = [...first.data];
+  for (let page = 2; page <= first.meta.totalPages; page += 1) {
+    const result = await fetchAdminAreas({ page, limit: 100, isActive: params.isActive });
+    all.push(...result.data);
+  }
+  return all;
+}
+
+export async function fetchAdminLocations() {
+  const response = z.object({ data: z.array(adminLocationSchema) }).parse(
+    await adminApiRequest("/locations/upazilas"),
+  );
+  return response.data;
 }
 
 export async function saveArea(input: Omit<AdminArea, "id">, id?: string) {
@@ -221,6 +272,10 @@ export async function saveArea(input: Omit<AdminArea, "id">, id?: string) {
       body: JSON.stringify(input),
     },
   );
+}
+
+export async function deleteArea(id: string) {
+  await adminApiRequest(`/areas/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
 export async function fetchAdminRequests(params: {

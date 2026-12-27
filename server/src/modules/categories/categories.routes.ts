@@ -5,6 +5,7 @@ import { validateRequest } from "../../middleware/validate-request.js";
 import type { BetterAuthInstance } from "../auth/auth.js";
 import {
   createCategoryController,
+  deleteCategoryController,
   getCategoryController,
   listActiveCategoriesController,
   listManagedCategoriesController,
@@ -53,6 +54,13 @@ export function createCategoriesRouter(auth: BetterAuthInstance): Router {
     validateRequest(categoryIdSchema, "params"),
     validateRequest(updateCategorySchema),
     updateCategoryController,
+  );
+  router.delete(
+    "/:id",
+    authenticate(auth),
+    authorizeRoles("ADMIN"),
+    validateRequest(categoryIdSchema, "params"),
+    deleteCategoryController,
   );
 
   return router;

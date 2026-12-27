@@ -12,6 +12,7 @@ import {
 } from "./areas.validation.js";
 import {
   createArea,
+  deleteArea,
   getArea,
   listAreas,
   updateArea,
@@ -23,7 +24,10 @@ export const listActiveAreasController: RequestHandler = asyncHandler(
     const result = await listAreas(input);
     sendPage(
       response,
-      result.rows.map(serializeRecord),
+      result.rows.map((area) => {
+        const record = serializeRecord(area);
+        return { ...record, _id: record.id };
+      }),
       result.total,
       result.page,
       result.limit,
@@ -66,5 +70,12 @@ export const updateAreaController: RequestHandler = asyncHandler(
     const input = getValidatedInput<z.infer<typeof updateAreaSchema>>(response);
     const area = await updateArea(getRouteParam(request, "id"), input);
     response.status(200).json({ data: serializeRecord(area) });
+  },
+);
+
+export const deleteAreaController: RequestHandler = asyncHandler(
+  async (request, response) => {
+    await deleteArea(getRouteParam(request, "id"));
+    response.status(204).end();
   },
 );
