@@ -25,13 +25,15 @@ import {
   formatDate,
 } from "./customer-shared";
 
-const cancelableStatuses = new Set(["REQUESTED", "APPROVED", "SCHEDULED"]);
+const cancelableStatuses = new Set(["REQUESTED", "APPROVED", "SCHEDULED", "PENDING"]);
 
 function RequestList() {
   const [page, setPage] = useState(1);
   const [searchText, setSearchText] = useState("");
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
   const [sortBy, setSortBy] = useState<
     "createdAt" | "requestedPickupAt" | "requestNumber" | "status" | "totalPrice"
   >("createdAt");
@@ -52,8 +54,10 @@ function RequestList() {
           : undefined,
         sortBy,
         order,
+        from: fromDate ? new Date(`${fromDate}T00:00:00.000Z`).toISOString() : undefined,
+        to: toDate ? new Date(`${toDate}T23:59:59.999Z`).toISOString() : undefined,
       }),
-    [order, page, search, sortBy, status],
+    [fromDate, order, page, search, sortBy, status, toDate],
   );
   const { data, loading, error, reload } = useAsyncResource(loadRequests);
 
@@ -174,7 +178,7 @@ function RequestList() {
       ) : null}
       <Card className="mb-4 p-4 sm:p-5">
         <form
-          className="grid gap-3 md:grid-cols-[minmax(0,1fr)_180px_200px_150px_auto]"
+          className="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1.5fr)_180px_180px_180px_180px_140px_auto]"
           onSubmit={(event) => {
             event.preventDefault();
             setPage(1);
@@ -190,6 +194,14 @@ function RequestList() {
               placeholder="Request number or category"
               className="pl-9"
             />
+          </label>
+          <label className="grid gap-1 text-xs font-medium text-muted-foreground">
+            Created from
+            <Input type="date" value={fromDate} max={toDate || undefined} onChange={(event) => setFromDate(event.target.value)} />
+          </label>
+          <label className="grid gap-1 text-xs font-medium text-muted-foreground">
+            Created through
+            <Input type="date" value={toDate} min={fromDate || undefined} onChange={(event) => setToDate(event.target.value)} />
           </label>
           <label className="grid gap-1 text-xs font-medium text-muted-foreground">
             Status
@@ -258,8 +270,8 @@ function RequestList() {
         </Card>
       ) : (
         <CustomerEmpty
-          title={search || status ? "No matching requests" : "No collection requests yet"}
-          description={search || status ? "Try a different search or status filter." : "Create a pickup request to see its status and collection timeline here."}
+          title={search || status || fromDate || toDate ? "No matching requests" : "No collection requests yet"}
+          description={search || status || fromDate || toDate ? "Try changing the search, status, or date range." : "Create a pickup request to see its status and collection timeline here."}
         />
       )}
 

@@ -165,7 +165,7 @@ function Navbar() {
   const reduceMotion = useReducedMotion();
 
   const { data: session, isPending } = authClient.useSession();
-  const [verifiedRole, setVerifiedRole] = useState<UserRole | null>(null);
+  const [verifiedUser, setVerifiedUser] = useState<{ id: string; role: UserRole } | null>(null);
 
   const transition = reduceMotion
     ? { duration: 0 }
@@ -173,20 +173,16 @@ function Navbar() {
 
   const user = session?.user;
   const sessionUserId = user?.id;
+  const verifiedRole = verifiedUser?.id === sessionUserId ? verifiedUser.role : null;
 
   useEffect(() => {
-    if (!sessionUserId) {
-      setVerifiedRole(null);
-      return;
-    }
+    if (!sessionUserId) return;
     let active = true;
     void fetchAuthenticatedUser()
       .then((currentUser) => {
-        if (active) setVerifiedRole(currentUser.role);
+        if (active) setVerifiedUser({ id: sessionUserId, role: currentUser.role });
       })
-      .catch(() => {
-        if (active) setVerifiedRole(null);
-      });
+      .catch(() => undefined);
     return () => {
       active = false;
     };
@@ -204,7 +200,7 @@ function Navbar() {
       }
 
       setMenuOpen(false);
-      setVerifiedRole(null);
+      setVerifiedUser(null);
       router.refresh();
     } catch {
       setAuthError("We couldn’t sign you out. Please try again.");

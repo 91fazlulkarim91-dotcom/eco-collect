@@ -1,7 +1,6 @@
 "use client";
 
 import { ArrowLeft, CheckCircle2, Clock3, MapPin, PackageCheck } from "lucide-react";
-import Link from "next/link";
 import { useCallback, useState } from "react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";

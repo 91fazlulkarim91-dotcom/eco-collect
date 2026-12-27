@@ -215,15 +215,32 @@ export async function setOperatorActive(
   id: string,
   isActive: boolean,
 ) {
+  return setManagedUserActive(auth, id, isActive, "OPERATOR");
+}
+
+export async function setCustomerActive(
+  auth: BetterAuthInstance,
+  id: string,
+  isActive: boolean,
+) {
+  return setManagedUserActive(auth, id, isActive, "CUSTOMER");
+}
+
+async function setManagedUserActive(
+  auth: BetterAuthInstance,
+  id: string,
+  isActive: boolean,
+  role: "CUSTOMER" | "OPERATOR",
+) {
   const internalAdapter = (await auth.$context).internalAdapter;
 
   const target = await internalAdapter.findUserById(id);
 
-  if (!target || !("role" in target) || target.role !== "OPERATOR") {
+  if (!target || !("role" in target) || target.role !== role) {
     throw new AppError(
       404,
-      "OPERATOR_NOT_FOUND",
-      "Operator not found.",
+      role === "CUSTOMER" ? "CUSTOMER_NOT_FOUND" : "OPERATOR_NOT_FOUND",
+      role === "CUSTOMER" ? "Customer not found." : "Operator not found.",
     );
   }
 
@@ -235,7 +252,7 @@ export async function setOperatorActive(
 
   return toSafeUser({
     ...updated,
-    role: "OPERATOR",
+    role,
     isActive,
   });
 }

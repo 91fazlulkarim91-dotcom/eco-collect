@@ -10,6 +10,7 @@ import {
   getCustomerDashboardSummaryController,
   getCustomerProfileController,
   updateCustomerProfileController,
+  updateCustomerStatusController,
 } from "../modules/users/users.controller.js";
 import {
   getUserController,
@@ -77,6 +78,14 @@ export function createUsersRouter(auth: BetterAuthInstance): Router {
     validateRequest(userIdSchema, "params"),
     validateRequest(updateOperatorStatusSchema),
     updateOperatorStatusController(auth),
+  );
+  router.patch(
+    "/manage/customers/:id/status",
+    authenticate(auth),
+    authorizeRoles("ADMIN"),
+    validateRequest(userIdSchema, "params"),
+    validateRequest(updateOperatorStatusSchema),
+    updateCustomerStatusController(auth),
   );
   router.post(
     "/operators",

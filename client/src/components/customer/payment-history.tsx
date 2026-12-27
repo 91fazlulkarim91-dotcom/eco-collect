@@ -29,8 +29,6 @@ function PaymentHistory() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [method, setMethod] = useState("");
-  const [sortBy, setSortBy] = useState<"createdAt" | "amount" | "status">("createdAt");
-  const [order, setOrder] = useState<"asc" | "desc">("desc");
 
   const loadPayments = useCallback(
     () =>

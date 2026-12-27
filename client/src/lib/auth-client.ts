@@ -9,7 +9,7 @@ export const authBaseUrl = apiBaseUrl.replace(/\/api$/, "");
 export const authClient = createAuthClient({
   baseURL: authBaseUrl,
   plugins: [
-    inferAdditionalFields<{
+    inferAdditionalFields<unknown, {
       user: { phone: { type: "string"; required: false } };
     }>(),
   ],

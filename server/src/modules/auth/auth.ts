@@ -109,7 +109,10 @@ export function createAuth(database: Db, client: MongoClient) {
         if (context.path !== "/sign-up/email") return;
         const phone = z.string().trim().min(7).max(30).safeParse(context.body?.phone);
         if (!phone.success) {
-          throw APIError.from("BAD_REQUEST", { message: "A valid phone number is required." });
+          throw APIError.from("BAD_REQUEST", {
+            code: "INVALID_PHONE",
+            message: "A valid phone number is required.",
+          });
         }
         if (context.body) context.body.phone = phone.data;
       }),

@@ -20,7 +20,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAsyncResource } from "@/hooks/use-async-resource";
 import {
   fetchCustomerDashboardSummary,
-  type CustomerDashboardSummary,
   type CustomerRequest,
 } from "@/services/customer-api";
 import {

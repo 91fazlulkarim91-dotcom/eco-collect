@@ -17,6 +17,7 @@ import {
   getUser,
   listUsers,
   setOperatorActive,
+  setCustomerActive,
   updateCustomerProfile,
   updateOperator,
 } from "./users.service.js";
@@ -89,6 +90,20 @@ export function updateOperatorStatusController(
   return asyncHandler(async (request, response) => {
     const input = getValidatedInput<{ isActive: boolean }>(response);
     const user = await setOperatorActive(
+      auth,
+      getRouteParam(request, "id"),
+      input.isActive,
+    );
+    response.status(200).json({ data: user });
+  });
+}
+
+export function updateCustomerStatusController(
+  auth: BetterAuthInstance,
+): RequestHandler {
+  return asyncHandler(async (request, response) => {
+    const input = getValidatedInput<{ isActive: boolean }>(response);
+    const user = await setCustomerActive(
       auth,
       getRouteParam(request, "id"),
       input.isActive,

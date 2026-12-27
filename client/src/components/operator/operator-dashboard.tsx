@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { DataTable, type TableColumn } from "@/components/ui/data-table";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
@@ -50,19 +50,6 @@ function OperatorDashboard() {
     [page, search, status],
   );
   const { data, loading, error, reload } = useAsyncResource(loadRequests);
-
-  useEffect(() => {
-    if (!selected) {
-      setActualDraft({});
-      return;
-    }
-    setActualDraft(Object.fromEntries(
-      requestedLines(selected).map((item) => [
-        item.categoryId,
-        String(selected.actualItems?.find((actual) => actual.categoryId === item.categoryId)?.quantityKg ?? ""),
-      ]),
-    ));
-  }, [selected]);
 
   const lines = useMemo(() => selected ? requestedLines(selected) : [], [selected]);
   const allWeightsEntered = lines.length > 0 && lines.every((item) => {
@@ -118,7 +105,7 @@ function OperatorDashboard() {
     { id: "customer", header: "Customer", cell: (request) => request.customerName },
     { id: "pickup", header: "Pickup", cell: (request) => <span className="whitespace-nowrap">{formatDate(request.requestedPickupAt)}</span> },
     { id: "status", header: "Status", cell: (request) => <AdminStatus value={request.status} /> },
-    { id: "action", header: "", className: "text-right", cell: (request) => <Button type="button" size="sm" variant="outline" onClick={() => { setActionError(""); setSelected(request); }}>Open</Button> },
+    { id: "action", header: "", className: "text-right", cell: (request) => <Button type="button" size="sm" variant="outline" onClick={() => { setActionError(""); setActualDraft(Object.fromEntries(requestedLines(request).map((item) => [item.categoryId, String(request.actualItems?.find((actual) => actual.categoryId === item.categoryId)?.quantityKg ?? "")]))); setSelected(request); }}>Open</Button> },
   ];
 
   return (

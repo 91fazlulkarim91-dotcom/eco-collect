@@ -124,6 +124,10 @@ npm start
   CLI setup above.
 - Customers can only access their own requests, payments, recycling history,
   and notifications. Operators can only access requests assigned to them.
+- Assigned operators can record measured category weights while a collection
+  is in progress; request completion is rejected until those actual weights
+  are saved. Customer and admin collected-weight totals use these measurements,
+  not customer estimates.
 - Request creation snapshots the category name, unit, and unit price; inactive
   categories and areas cannot be selected. A pending invoice and notification
   are created atomically with the request.

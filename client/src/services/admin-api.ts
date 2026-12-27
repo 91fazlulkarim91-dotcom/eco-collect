@@ -202,6 +202,33 @@ export async function fetchAdminOperators(params: {
   );
 }
 
+export async function fetchAdminCustomers(params: {
+  page?: number;
+  limit?: number;
+  q?: string;
+  isActive?: "true" | "false";
+} = {}) {
+  return getPage(
+    `/users/manage?${queryString({
+      page: 1,
+      limit: 20,
+      role: "CUSTOMER",
+      sortBy: "createdAt",
+      order: "desc",
+      ...params,
+    })}`,
+    userSchema,
+  );
+}
+
+export async function setCustomerActive(id: string, isActive: boolean) {
+  return getData(
+    `/users/manage/customers/${encodeURIComponent(id)}/status`,
+    userSchema,
+    { method: "PATCH", body: JSON.stringify({ isActive }) },
+  );
+}
+
 export async function createOperator(input: {
   name: string;
   email: string;

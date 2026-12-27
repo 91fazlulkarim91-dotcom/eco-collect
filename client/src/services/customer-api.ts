@@ -191,7 +191,8 @@ function queryString(params: Record<string, string | number | undefined>) {
 }
 
 function parseData<T extends z.ZodType>(payload: unknown, schema: T): z.infer<T> {
-  return z.object({ data: z.unknown() }).parse(payload).data as z.infer<T>;
+  const response = z.object({ data: z.unknown() }).parse(payload);
+  return schema.parse(response.data);
 }
 
 function parsePage<T extends z.ZodType>(
@@ -252,6 +253,8 @@ export async function fetchCustomerRequests(params: {
   status?: z.infer<typeof requestStatusSchema>;
   sortBy?: "createdAt" | "requestedPickupAt" | "requestNumber" | "status" | "totalPrice";
   order?: "asc" | "desc";
+  from?: string;
+  to?: string;
 } = {}) {
   const payload = await authenticatedApiRequest(
     `/requests?${queryString({ page: 1, limit: 10, sortBy: "createdAt", order: "desc", ...params })}`,

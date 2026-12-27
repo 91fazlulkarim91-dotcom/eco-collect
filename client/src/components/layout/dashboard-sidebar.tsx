@@ -9,7 +9,6 @@ import {
   Leaf,
   MapPin,
   PackagePlus,
-  Recycle,
   Settings2,
   Tags,
   Truck,
@@ -54,6 +53,7 @@ function SidebarNavigation({ onNavigate }: { onNavigate?: () => void }) {
           items: [
             { label: "Categories", href: "/admin/categories", icon: Tags },
             { label: "Operators", href: "/admin/operators", icon: Users },
+            { label: "Customers", href: "/admin/customers", icon: UserRound },
             { label: "Service areas", href: "/admin/areas", icon: MapPin },
             {
               label: "Requests",

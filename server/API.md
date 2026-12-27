@@ -13,6 +13,10 @@ Public registration creates `CUSTOMER` users only. The only roles are
 `ADMIN`, `OPERATOR`, and `CUSTOMER`; clients cannot assign roles, owners,
 request status, prices, or payment status.
 
+Email/password registration requires a full name, unique email, a password of
+12–128 characters, and a phone number of 7–30 characters. Google OAuth remains
+available; Google accounts can add a phone number from their customer profile.
+
 ## Responses, errors, and list queries
 
 Single-resource and mutation responses use:
@@ -64,6 +68,7 @@ revealing whether another user's record exists.
 | `POST /users/operators` | ADMIN | Create an OPERATOR account |
 | `PATCH /users/manage/:id` | ADMIN | Update an operator display name |
 | `PATCH /users/manage/:id/status` | ADMIN | Activate or deactivate an operator |
+| `PATCH /users/manage/customers/:id/status` | ADMIN | Activate or deactivate a customer |
 
 Operator creation body:
 
@@ -145,6 +150,7 @@ Create area example:
 | `GET /requests/:id` | Any authenticated role | Read an in-scope request |
 | `PATCH /requests/:id/assign` | ADMIN | Approve and assign or reassign an active OPERATOR |
 | `PATCH /requests/:id/reject` | ADMIN | Reject a pending request with a reason |
+| `PATCH /requests/:id/actual-weights` | Assigned OPERATOR | Record actual collected weight for each requested category while the request is `IN_PROGRESS` |
 | `PATCH /requests/:id/status` | CUSTOMER, OPERATOR, ADMIN | Change status under role rules |
 
 List filters: `status`, `areaId`, `categoryId`, `customerId` (ADMIN only),
@@ -219,6 +225,16 @@ Status body:
 ```json
 { "status": "IN_PROGRESS", "note": "Pickup started" }
 ```
+
+Actual collection weight body (submitted only by the assigned operator):
+
+```json
+{ "items": [{ "categoryId": "0123456789abcdef01234567", "quantityKg": 2.75 }] }
+```
+
+Every category on the request must be present exactly once. Actual weights are
+stored separately from estimated quantities. An operator cannot complete a
+request until actual weights have been recorded.
 
 CUSTOMER can cancel only a `PENDING` request. OPERATOR can progress assigned
 work through `ASSIGNED → ACCEPTED → IN_PROGRESS → COMPLETED`. ADMIN assigns
