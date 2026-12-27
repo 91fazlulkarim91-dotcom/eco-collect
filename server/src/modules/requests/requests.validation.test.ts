@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createRequestSchema } from "./requests.validation.js";
+import { actualWeightsSchema, createRequestSchema } from "./requests.validation.js";
 
 const validRequest = {
   categoryId: "0123456789abcdef01234567",
@@ -100,4 +100,18 @@ test("rejects duplicate category lines and non-Cloudinary waste images", () => {
   });
 
   assert.equal(result.success, false);
+});
+
+test("actual collection weights accept zero and reject client-controlled fields", () => {
+  const valid = actualWeightsSchema.safeParse({
+    items: [{ categoryId: validRequest.categoryId, quantityKg: 0 }],
+  });
+  assert.equal(valid.success, true);
+  assert.equal(actualWeightsSchema.safeParse({
+    items: [{ categoryId: validRequest.categoryId, quantityKg: -1 }],
+  }).success, false);
+  assert.equal(actualWeightsSchema.safeParse({
+    items: [{ categoryId: validRequest.categoryId, quantityKg: 2 }],
+    actualWeight: 2,
+  }).success, false);
 });

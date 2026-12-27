@@ -104,6 +104,27 @@ export const requestStatusSchema = z
   })
   .strict();
 
+export const actualWeightsSchema = z
+  .object({
+    items: z.array(
+      z.object({
+        categoryId: objectId,
+        quantityKg: z.number().finite().min(0).max(100_000),
+      }).strict(),
+    ).min(1).max(10),
+  })
+  .strict()
+  .superRefine(({ items }, context) => {
+    const ids = items.map((item) => item.categoryId);
+    if (new Set(ids).size !== ids.length) {
+      context.addIssue({
+        code: "custom",
+        path: ["items"],
+        message: "Each waste category can only be recorded once.",
+      });
+    }
+  });
+
 export const assignRequestSchema = z
   .object({ operatorId: z.string().min(1).max(128) })
   .strict();

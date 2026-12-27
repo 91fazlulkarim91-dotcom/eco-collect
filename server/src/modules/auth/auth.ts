@@ -1,4 +1,5 @@
 import { betterAuth } from "better-auth";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { jwt } from "better-auth/plugins";
 import type { Db, MongoClient } from "mongodb";
@@ -14,6 +15,8 @@ export function createAuth(database: Db, client: MongoClient) {
     trustedOrigins: [env.clientOrigin],
     emailAndPassword: {
       enabled: true,
+      minPasswordLength: 12,
+      maxPasswordLength: 128,
     },
     socialProviders: {
       google: {
@@ -100,6 +103,16 @@ export function createAuth(database: Db, client: MongoClient) {
           }),
         },
       },
+    },
+    hooks: {
+      before: createAuthMiddleware(async (context) => {
+        if (context.path !== "/sign-up/email") return;
+        const phone = z.string().trim().min(7).max(30).safeParse(context.body?.phone);
+        if (!phone.success) {
+          throw APIError.from("BAD_REQUEST", { message: "A valid phone number is required." });
+        }
+        if (context.body) context.body.phone = phone.data;
+      }),
     },
     plugins: [
       jwt({

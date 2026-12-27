@@ -15,6 +15,7 @@ const bootstrapInputSchema = z.object({
     .pipe(z.email())
     .transform((email) => email.toLowerCase()),
   INITIAL_ADMIN_PASSWORD: z.string().min(12).max(128),
+  INITIAL_ADMIN_PHONE: z.string().trim().min(7).max(30),
 });
 
 type BootstrapLock = {
@@ -77,6 +78,7 @@ async function bootstrapAdmin(): Promise<void> {
         name: parsedInput.data.INITIAL_ADMIN_NAME,
         email: parsedInput.data.INITIAL_ADMIN_EMAIL,
         password: parsedInput.data.INITIAL_ADMIN_PASSWORD,
+        phone: parsedInput.data.INITIAL_ADMIN_PHONE,
       },
       "ADMIN",
     );
@@ -84,7 +86,7 @@ async function bootstrapAdmin(): Promise<void> {
     completed = true;
     console.info(`Initial ADMIN account created for ${admin.email}.`);
     console.info(
-      "Remove INITIAL_ADMIN_NAME, INITIAL_ADMIN_EMAIL, and INITIAL_ADMIN_PASSWORD from the environment.",
+      "Remove the INITIAL_ADMIN_* values from the environment.",
     );
   } catch (error) {
     if (lockClaimed && !completed) {

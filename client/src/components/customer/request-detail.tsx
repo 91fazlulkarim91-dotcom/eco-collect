@@ -156,8 +156,13 @@ function RequestDetail({ requestId }: { requestId: string }) {
                     <div className="min-w-0">
                       <p className="font-semibold">{item.categorySnapshot.name}</p>
                       <p className="mt-1 text-sm text-muted-foreground">
-                        {item.quantityKg.toLocaleString()} kg × {formatBdt(item.categorySnapshot.unitPrice)}/kg
+                        Estimated: {item.quantityKg.toLocaleString()} kg × {formatBdt(item.categorySnapshot.unitPrice)}/kg
                       </p>
+                      {request.actualItems?.find((actual) => actual.categoryId === item.categoryId) ? (
+                        <p className="mt-1 text-sm font-medium text-primary">
+                          Collected: {request.actualItems.find((actual) => actual.categoryId === item.categoryId)?.quantityKg.toLocaleString()} kg
+                        </p>
+                      ) : null}
                       {item.description ? (
                         <p className="mt-2 text-sm text-muted-foreground">{item.description}</p>
                       ) : null}
@@ -217,6 +222,12 @@ function RequestDetail({ requestId }: { requestId: string }) {
                 <span className="text-muted-foreground">Estimated fee</span>
                 <span className="font-semibold">{formatBdt(request.totalPrice)}</span>
               </div>
+              {request.actualWeight !== undefined ? (
+                <div className="flex items-center justify-between gap-3 text-sm">
+                  <span className="text-muted-foreground">Actual collected</span>
+                  <span className="font-semibold">{request.actualWeight.toLocaleString()} kg</span>
+                </div>
+              ) : null}
               <div className="flex items-center justify-between gap-3 text-sm">
                 <span className="text-muted-foreground">Payment status</span>
                 {request.paymentStatus ? <CustomerStatus value={request.paymentStatus} /> : <span>—</span>}

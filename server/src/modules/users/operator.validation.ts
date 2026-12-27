@@ -8,4 +8,5 @@ export const createOperatorSchema = z.object({
     .pipe(z.email())
     .transform((email) => email.toLowerCase()),
   password: z.string().min(12).max(128),
+  phone: z.string().trim().min(7).max(30),
 }).strict();

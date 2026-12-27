@@ -10,9 +10,11 @@ import {
   getRequestController,
   listRequestsController,
   rejectRequestController,
+  recordActualWeightsController,
 } from "./requests.controller.js";
 import {
   assignRequestSchema,
+  actualWeightsSchema,
   createRequestSchema,
   requestIdSchema,
   requestListSchema,
@@ -37,6 +39,13 @@ export function createRequestsRouter(auth: BetterAuthInstance): Router {
     validateRequest(requestIdSchema, "params"),
     validateRequest(assignRequestSchema),
     assignRequestController(auth),
+  );
+  router.patch(
+    "/:id/actual-weights",
+    authorizeRoles("OPERATOR"),
+    validateRequest(requestIdSchema, "params"),
+    validateRequest(actualWeightsSchema),
+    recordActualWeightsController,
   );
   router.patch(
     "/:id/reject",

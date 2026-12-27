@@ -206,6 +206,7 @@ export async function createOperator(input: {
   name: string;
   email: string;
   password: string;
+  phone: string;
 }) {
   return getData("/users/operators", userSchema, {
       method: "POST",

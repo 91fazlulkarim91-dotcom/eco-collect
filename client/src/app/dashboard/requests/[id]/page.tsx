@@ -1,6 +1,8 @@
 import { RequestDetail } from "@/components/customer/request-detail";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
 
+export const instant = false;
+
 export default async function CustomerRequestPage({
   params,
 }: {

@@ -246,6 +246,7 @@ export async function provisionUser(
     name: string;
     email: string;
     password: string;
+    phone: string;
   },
   role: Exclude<UserRole, "CUSTOMER">,
 ) {

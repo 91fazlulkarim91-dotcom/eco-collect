@@ -3,7 +3,7 @@
 import { ArrowRight, Globe2, Leaf, LoaderCircle } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FormField } from "@/components/ui/input";
@@ -21,7 +21,27 @@ function AuthForm({ mode }: AuthFormProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const router = useRouter();
+  const { data: session, isPending: sessionPending } = authClient.useSession();
+  const [verifiedSessionUserId, setVerifiedSessionUserId] = useState("");
   const isRegister = mode === "register";
+  const sessionUserId = session?.user.id;
+
+  useEffect(() => {
+    if (sessionPending || !sessionUserId) return;
+    let active = true;
+    void fetchAuthenticatedUser()
+      .then((currentUser) => {
+        if (!active) return;
+        setVerifiedSessionUserId(sessionUserId);
+        router.replace(roleDashboardPaths[currentUser.role]);
+      })
+      .catch(() => {
+        if (active) setVerifiedSessionUserId(sessionUserId);
+      });
+    return () => {
+      active = false;
+    };
+  }, [router, sessionPending, sessionUserId]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -32,6 +52,7 @@ function AuthForm({ mode }: AuthFormProps) {
     const name = String(formData.get("name") ?? "").trim();
     const email = String(formData.get("email") ?? "").trim();
     const password = String(formData.get("password") ?? "");
+    const phone = String(formData.get("phone") ?? "").trim();
 
     try {
       const result = isRegister
@@ -39,6 +60,7 @@ function AuthForm({ mode }: AuthFormProps) {
             name,
             email,
             password,
+            phone,
             callbackURL: "/",
           })
         : await authClient.signIn.email({
@@ -62,6 +84,16 @@ function AuthForm({ mode }: AuthFormProps) {
     } finally {
       setIsSubmitting(false);
     }
+  }
+
+  if (sessionPending || (sessionUserId && verifiedSessionUserId !== sessionUserId)) {
+    return (
+      <Card className="w-full max-w-md">
+        <CardContent className="grid min-h-48 place-items-center text-sm text-muted-foreground">
+          Checking your EcoCollect account…
+        </CardContent>
+      </Card>
+    );
   }
 
   async function handleGoogleSignIn() {
@@ -113,6 +145,17 @@ function AuthForm({ mode }: AuthFormProps) {
               maxLength={100}
             />
           ) : null}
+          {isRegister ? (
+            <FormField
+              label="Phone number"
+              name="phone"
+              type="tel"
+              autoComplete="tel"
+              required
+              minLength={7}
+              maxLength={30}
+            />
+          ) : null}
           <FormField
             label="Email address"
             name="email"
@@ -125,7 +168,7 @@ function AuthForm({ mode }: AuthFormProps) {
             name="password"
             type="password"
             autoComplete={isRegister ? "new-password" : "current-password"}
-            minLength={8}
+            minLength={isRegister ? 12 : 8}
             required
           />
           {errorMessage ? (

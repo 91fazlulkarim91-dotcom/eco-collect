@@ -8,6 +8,7 @@ import { getRouteParam } from "../../utils/route-param.js";
 import type { BetterAuthInstance } from "../auth/auth.js";
 import {
   assignRequestSchema,
+  actualWeightsSchema,
   createRequestSchema,
   rejectRequestSchema,
   requestStatusSchema,
@@ -15,6 +16,7 @@ import {
 } from "./requests.validation.js";
 import {
   assignRequest,
+  recordActualWeights,
   changeRequestStatus,
   createRequest,
   getRequest,
@@ -71,6 +73,18 @@ export function assignRequestController(auth: BetterAuthInstance): RequestHandle
     response.status(200).json({ data: serializeRecord(record) });
   });
 }
+
+export const recordActualWeightsController: RequestHandler = asyncHandler(
+  async (request, response) => {
+    const input = getValidatedInput<z.infer<typeof actualWeightsSchema>>(response);
+    const record = await recordActualWeights(
+      getRouteParam(request, "id"),
+      request.authUser!.id,
+      input.items,
+    );
+    response.status(200).json({ data: serializeRecord(record) });
+  },
+);
 
 export const rejectRequestController: RequestHandler = asyncHandler(
   async (request, response) => {

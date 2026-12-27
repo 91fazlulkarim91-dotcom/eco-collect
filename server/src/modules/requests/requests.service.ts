@@ -63,10 +63,15 @@ export function canTransitionRequest(
   if (role === "ADMIN" && next === "CANCELLED") return true;
   return (
     (current === "ASSIGNED" && next === "ACCEPTED") ||
+    (current === "SCHEDULED" && next === "ACCEPTED") ||
     (current === "ACCEPTED" && next === "IN_PROGRESS") ||
     (current === "SCHEDULED" && next === "IN_PROGRESS") ||
     (current === "IN_PROGRESS" && next === "COMPLETED")
   );
+}
+
+export function hasRecordedActualWeights(actualWeight: number | undefined): boolean {
+  return actualWeight !== undefined && Number.isFinite(actualWeight) && actualWeight >= 0;
 }
 
 export function canAssignOperator(status: RequestStatus): boolean {
@@ -471,6 +476,48 @@ export async function assignRequest(
   return request.toObject();
 }
 
+export async function recordActualWeights(
+  requestId: string,
+  operatorId: string,
+  input: { categoryId: string; quantityKg: number }[],
+) {
+  const request = await CollectionRequest.findOne({
+    _id: requestId,
+    assignedOperatorId: operatorId,
+  });
+  if (!request) {
+    throw new AppError(404, "REQUEST_NOT_FOUND", "Assigned collection request not found.");
+  }
+  if (request.status !== "IN_PROGRESS") {
+    throw new AppError(409, "COLLECTION_NOT_IN_PROGRESS", "Actual weights can only be recorded while collection is in progress.");
+  }
+
+  const categories = request.items?.length
+    ? request.items.map((item) => ({
+        id: item.categoryId.toString(),
+        name: item.categorySnapshot.name,
+      }))
+    : [{ id: request.categoryId.toString(), name: request.categorySnapshot.name }];
+  const submittedById = new Map(input.map((item) => [item.categoryId, item.quantityKg]));
+  if (
+    submittedById.size !== categories.length ||
+    categories.some((category) => !submittedById.has(category.id))
+  ) {
+    throw new AppError(422, "ACTUAL_CATEGORY_MISMATCH", "Record an actual weight for each requested category only.");
+  }
+
+  request.actualItems = categories.map((category) => ({
+    categoryId: new mongoose.Types.ObjectId(category.id),
+    categoryName: category.name,
+    quantityKg: submittedById.get(category.id)!,
+  }));
+  request.actualWeight = Math.round(
+    request.actualItems.reduce((total, item) => total + item.quantityKg, 0) * 100,
+  ) / 100;
+  await request.save();
+  return request.toObject();
+}
+
 async function voidPendingPayment(
   request: HydratedDocument<RequestRecord>,
   actorId: string,
@@ -560,6 +607,9 @@ export async function changeRequestStatus(
   }
   if (!canTransitionRequest(role, request.status, nextStatus)) {
     throw new AppError(409, "INVALID_STATUS_TRANSITION", "This status change is not allowed.");
+  }
+  if (nextStatus === "COMPLETED" && !hasRecordedActualWeights(request.actualWeight)) {
+    throw new AppError(409, "ACTUAL_WEIGHTS_REQUIRED", "Record the actual collected waste weights before completing this request.");
   }
 
   const session = await mongoose.startSession();

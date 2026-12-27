@@ -59,13 +59,14 @@ The password is read without echoing it to the terminal:
 ```powershell
 $env:INITIAL_ADMIN_NAME = "EcoCollect Administrator"
 $env:INITIAL_ADMIN_EMAIL = "admin@example.com"
+$env:INITIAL_ADMIN_PHONE = "+8801712345678"
 $securePassword = Read-Host "Initial admin password" -AsSecureString
 $env:INITIAL_ADMIN_PASSWORD = [System.Net.NetworkCredential]::new("", $securePassword).Password
 npm run bootstrap:admin
-Remove-Item Env:INITIAL_ADMIN_NAME, Env:INITIAL_ADMIN_EMAIL, Env:INITIAL_ADMIN_PASSWORD
+Remove-Item Env:INITIAL_ADMIN_NAME, Env:INITIAL_ADMIN_EMAIL, Env:INITIAL_ADMIN_PHONE, Env:INITIAL_ADMIN_PASSWORD
 ```
 
-Use a unique password of at least 12 characters. The command atomically claims
+Use a valid phone number and a unique password of at least 12 characters. The command atomically claims
 the one-time bootstrap lock and refuses to create another ADMIN after one
 already exists. A successful lock is retained in MongoDB; remove it only after
 manually verifying the administrator account and database state.

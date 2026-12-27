@@ -7,6 +7,7 @@ test("normalizes valid operator email addresses", () => {
     name: "Eco Operator",
     email: "  OPERATOR@EXAMPLE.COM ",
     password: "a-secure-operator-password",
+    phone: "+8801712345678",
   });
 
   assert.equal(result.email, "operator@example.com");
@@ -17,6 +18,7 @@ test("rejects client-supplied role fields", () => {
     name: "Eco Operator",
     email: "operator@example.com",
     password: "a-secure-operator-password",
+    phone: "+8801712345678",
     role: "ADMIN",
   });
 

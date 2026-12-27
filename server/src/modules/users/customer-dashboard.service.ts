@@ -28,25 +28,14 @@ export async function getCustomerDashboardSummary(customerId: string) {
     }),
     CollectionRequest.countDocuments({ customerId, status: "COMPLETED" }),
     CollectionRequest.aggregate<TotalResult>([
-      { $match: { customerId, status: "COMPLETED" } },
       {
-        $project: {
-          collectedKg: {
-            $cond: [
-              { $gt: [{ $size: { $ifNull: ["$items", []] } }, 0] },
-              { $sum: "$items.quantityKg" },
-              {
-                $cond: [
-                  { $eq: ["$categorySnapshot.unit", "KG"] },
-                  "$quantity",
-                  0,
-                ],
-              },
-            ],
-          },
+        $match: {
+          customerId,
+          status: "COMPLETED",
+          actualWeight: { $type: "number" },
         },
       },
-      { $group: { _id: null, total: { $sum: "$collectedKg" } } },
+      { $group: { _id: null, total: { $sum: "$actualWeight" } } },
     ]),
     Payment.aggregate<TotalResult>([
       { $match: { customerId, status: "PAID" } },

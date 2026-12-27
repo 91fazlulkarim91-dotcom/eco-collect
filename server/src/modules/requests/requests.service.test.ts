@@ -7,6 +7,7 @@ import {
   assertCategoryAvailable,
   buildRequestScope,
   canTransitionRequest,
+  hasRecordedActualWeights,
 } from "./requests.service.js";
 
 test("customers can only cancel pending collection requests", () => {
@@ -21,11 +22,20 @@ test("customers can only cancel pending collection requests", () => {
 
 test("operators may advance only their assigned request workflow", () => {
   assert.equal(canTransitionRequest("OPERATOR", "ASSIGNED", "ACCEPTED"), true);
+  assert.equal(canTransitionRequest("OPERATOR", "SCHEDULED", "ACCEPTED"), true);
   assert.equal(canTransitionRequest("OPERATOR", "ACCEPTED", "IN_PROGRESS"), true);
   assert.equal(canTransitionRequest("OPERATOR", "IN_PROGRESS", "COMPLETED"), true);
   assert.equal(canTransitionRequest("OPERATOR", "PENDING", "COMPLETED"), false);
   assert.equal(canTransitionRequest("ADMIN", "PENDING", "ASSIGNED"), false);
   assert.equal(canTransitionRequest("ADMIN", "IN_PROGRESS", "CANCELLED"), true);
+});
+
+test("request completion requires recorded actual collection weights", () => {
+  assert.equal(hasRecordedActualWeights(undefined), false);
+  assert.equal(hasRecordedActualWeights(Number.NaN), false);
+  assert.equal(hasRecordedActualWeights(-1), false);
+  assert.equal(hasRecordedActualWeights(0), true);
+  assert.equal(hasRecordedActualWeights(2.75), true);
 });
 
 test("assignment and rejection are limited to pre-collection pending states", () => {
@@ -50,22 +60,22 @@ test("record queries are scoped to the authenticated customer or operator", () =
   assert.deepEqual(buildRequestScope("customer-1", "CUSTOMER"), {
     customerId: "customer-1",
   });
-
-  test("inactive and unpriced categories cannot be used for new requests", () => {
-    assert.throws(
-      () => assertCategoryAvailable({ isActive: false, unitPrice: 25 }),
-      { code: "CATEGORY_INACTIVE" },
-    );
-    assert.throws(
-      () => assertCategoryAvailable({ isActive: true, unitPrice: 0 }),
-      { code: "CATEGORY_UNPRICED" },
-    );
-    assert.doesNotThrow(() =>
-      assertCategoryAvailable({ isActive: true, unitPrice: 25 }),
-    );
-  });
   assert.deepEqual(buildRequestScope("operator-1", "OPERATOR"), {
     assignedOperatorId: "operator-1",
   });
   assert.deepEqual(buildRequestScope("admin-1", "ADMIN"), {});
+});
+
+test("inactive and unpriced categories cannot be used for new requests", () => {
+  assert.throws(
+    () => assertCategoryAvailable({ isActive: false, unitPrice: 25 }),
+    { code: "CATEGORY_INACTIVE" },
+  );
+  assert.throws(
+    () => assertCategoryAvailable({ isActive: true, unitPrice: 0 }),
+    { code: "CATEGORY_UNPRICED" },
+  );
+  assert.doesNotThrow(() =>
+    assertCategoryAvailable({ isActive: true, unitPrice: 25 }),
+  );
 });

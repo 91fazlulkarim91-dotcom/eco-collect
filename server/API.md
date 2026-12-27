@@ -68,7 +68,7 @@ revealing whether another user's record exists.
 Operator creation body:
 
 ```json
-{ "name": "Collection Operator", "email": "operator@example.com", "password": "use-a-unique-long-password" }
+{ "name": "Collection Operator", "email": "operator@example.com", "password": "use-a-unique-long-password", "phone": "+8801712345678" }
 ```
 
 Operator status body:

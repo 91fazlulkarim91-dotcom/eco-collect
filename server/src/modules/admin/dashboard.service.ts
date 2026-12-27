@@ -86,26 +86,10 @@ export async function getAdminDashboardSummary(
       {
         $match: {
           status: "COMPLETED",
+          actualWeight: { $type: "number" },
         },
       },
-      {
-        $project: {
-          collectedKg: {
-            $cond: [
-              { $gt: [{ $size: { $ifNull: ["$items", []] } }, 0] },
-              { $sum: "$items.quantityKg" },
-              {
-                $cond: [
-                  { $eq: ["$categorySnapshot.unit", "KG"] },
-                  "$quantity",
-                  0,
-                ],
-              },
-            ],
-          },
-        },
-      },
-      { $group: { _id: null, total: { $sum: "$collectedKg" } } },
+      { $group: { _id: null, total: { $sum: "$actualWeight" } } },
     ]),
     Payment.aggregate<SumMetric>([
       { $match: { status: "PAID" } },
@@ -125,35 +109,13 @@ export async function getAdminDashboardSummary(
       { $group: { _id: "$status", count: { $sum: 1 } } },
     ]),
     CollectionRequest.aggregate<CategoryMetric>([
-      { $match: { status: "COMPLETED" } },
-      {
-        $project: {
-          categoryLines: {
-            $cond: [
-              { $gt: [{ $size: { $ifNull: ["$items", []] } }, 0] },
-              "$items",
-              [
-                {
-                  categorySnapshot: "$categorySnapshot",
-                  quantityKg: {
-                    $cond: [
-                      { $eq: ["$categorySnapshot.unit", "KG"] },
-                      "$quantity",
-                      0,
-                    ],
-                  },
-                },
-              ],
-            ],
-          },
-        },
-      },
-      { $unwind: "$categoryLines" },
+      { $match: { status: "COMPLETED", actualItems: { $type: "array" } } },
+      { $unwind: "$actualItems" },
       {
         $group: {
-          _id: "$categoryLines.categorySnapshot.name",
+          _id: "$actualItems.categoryName",
           requests: { $sum: 1 },
-          collectedKg: { $sum: "$categoryLines.quantityKg" },
+          collectedKg: { $sum: "$actualItems.quantityKg" },
         },
       },
       { $sort: { requests: -1, _id: 1 } },

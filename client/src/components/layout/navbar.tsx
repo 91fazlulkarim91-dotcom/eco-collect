@@ -12,10 +12,11 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
 import { authClient } from "@/lib/auth-client";
+import { fetchAuthenticatedUser, roleDashboardPaths, type UserRole } from "@/lib/auth-redirect";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -47,10 +48,14 @@ function Brand() {
 function AccountMenu({
   name,
   email,
+  dashboardHref,
+  profileHref,
   onSignOut,
 }: {
   name: string;
   email: string;
+  dashboardHref: string;
+  profileHref: string;
   onSignOut: () => void;
 }) {
   return (
@@ -79,14 +84,14 @@ function AccountMenu({
         </div>
 
         <Link
-          href="/dashboard"
+          href={dashboardHref}
           className="mt-1 flex min-h-10 items-center rounded-xl px-3 text-sm text-foreground transition hover:bg-muted"
         >
           Dashboard
         </Link>
 
         <Link
-          href="/profile"
+          href={profileHref}
           className="flex min-h-10 items-center rounded-xl px-3 text-sm text-foreground transition hover:bg-muted"
         >
           Profile
@@ -160,12 +165,32 @@ function Navbar() {
   const reduceMotion = useReducedMotion();
 
   const { data: session, isPending } = authClient.useSession();
+  const [verifiedRole, setVerifiedRole] = useState<UserRole | null>(null);
 
   const transition = reduceMotion
     ? { duration: 0 }
     : { duration: 0.2 };
 
   const user = session?.user;
+  const sessionUserId = user?.id;
+
+  useEffect(() => {
+    if (!sessionUserId) {
+      setVerifiedRole(null);
+      return;
+    }
+    let active = true;
+    void fetchAuthenticatedUser()
+      .then((currentUser) => {
+        if (active) setVerifiedRole(currentUser.role);
+      })
+      .catch(() => {
+        if (active) setVerifiedRole(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [sessionUserId]);
 
   async function handleSignOut() {
     setAuthError("");
@@ -179,6 +204,7 @@ function Navbar() {
       }
 
       setMenuOpen(false);
+      setVerifiedRole(null);
       router.refresh();
     } catch {
       setAuthError("We couldn’t sign you out. Please try again.");
@@ -217,6 +243,8 @@ function Navbar() {
             <AccountMenu
               name={user.name || "Your account"}
               email={user.email}
+              dashboardHref={verifiedRole ? roleDashboardPaths[verifiedRole] : "/dashboard"}
+              profileHref={verifiedRole === "CUSTOMER" ? "/dashboard/profile" : roleDashboardPaths[verifiedRole ?? "CUSTOMER"]}
               onSignOut={() => void handleSignOut()}
             />
           ) : (
@@ -292,7 +320,7 @@ function Navbar() {
               ) : user ? (
                 <>
                   <Link
-                    href="/dashboard"
+                    href={verifiedRole ? roleDashboardPaths[verifiedRole] : "/dashboard"}
                     onClick={closeMenu}
                     className="rounded-xl px-3 py-3 text-sm font-medium hover:bg-secondary"
                   >
@@ -300,7 +328,7 @@ function Navbar() {
                   </Link>
 
                   <Link
-                    href="/profile"
+                    href={verifiedRole === "CUSTOMER" ? "/dashboard/profile" : roleDashboardPaths[verifiedRole ?? "CUSTOMER"]}
                     onClick={closeMenu}
                     className="rounded-xl px-3 py-3 text-sm font-medium hover:bg-secondary"
                   >

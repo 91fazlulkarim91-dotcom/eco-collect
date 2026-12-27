@@ -85,6 +85,11 @@ const requestItemSchema = z.object({
   description: z.string().optional(),
   imageUrl: z.string().optional(),
 });
+const actualRequestItemSchema = z.object({
+  categoryId: z.string(),
+  categoryName: z.string(),
+  quantityKg: z.number(),
+});
 const paymentSchema = z.object({
   id: z.string(),
   requestId: z.string().optional(),
@@ -111,6 +116,8 @@ const customerRequestSchema = z.object({
     unitPrice: z.number(),
   }),
   items: z.array(requestItemSchema).optional(),
+  actualItems: z.array(actualRequestItemSchema).optional(),
+  actualWeight: z.number().optional(),
   areaId: z.string(),
   areaSnapshot: z.object({
     name: z.string(),

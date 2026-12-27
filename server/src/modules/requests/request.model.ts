@@ -32,6 +32,12 @@ export interface RequestItemSnapshot {
   imageUrl?: string;
 }
 
+export interface ActualRequestItem {
+  categoryId: Types.ObjectId;
+  categoryName: string;
+  quantityKg: number;
+}
+
 export interface RequestRecord {
   requestNumber: string;
   submissionKey?: string;
@@ -54,6 +60,8 @@ export interface RequestRecord {
   requestedPickupAt: Date;
   timeSlot?: PickupTimeSlot;
   items?: RequestItemSnapshot[];
+  actualItems?: ActualRequestItem[];
+  actualWeight?: number;
   areaSnapshot?: {
     name: string;
     nameBn?: string;
@@ -137,6 +145,24 @@ const requestSchema = new Schema<RequestRecord>(
       ],
       default: undefined,
     },
+    actualItems: {
+      type: [
+        new Schema(
+          {
+            categoryId: {
+              type: Schema.Types.ObjectId,
+              ref: "Category",
+              required: true,
+            },
+            categoryName: { type: String, required: true, trim: true, maxlength: 80 },
+            quantityKg: { type: Number, min: 0, max: 100_000, required: true },
+          },
+          { _id: false },
+        ),
+      ],
+      default: undefined,
+    },
+    actualWeight: { type: Number, min: 0, max: 1_000_000, default: undefined },
     areaSnapshot: {
       name: { type: String, trim: true, maxlength: 100 },
       nameBn: { type: String, trim: true, maxlength: 120 },

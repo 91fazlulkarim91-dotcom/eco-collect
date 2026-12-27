@@ -69,6 +69,7 @@ function OperatorManagement() {
           name,
           email: String(formData.get("email") ?? "").trim(),
           password: String(formData.get("password") ?? ""),
+          phone: String(formData.get("phone") ?? "").trim(),
         });
         setNotice("Operator account created.");
       } else if (editing) {
@@ -290,6 +291,15 @@ function OperatorManagement() {
                 name="email"
                 type="email"
                 autoComplete="email"
+                required
+              />
+              <FormField
+                label="Phone number"
+                name="phone"
+                type="tel"
+                autoComplete="tel"
+                minLength={7}
+                maxLength={30}
                 required
               />
               <FormField
