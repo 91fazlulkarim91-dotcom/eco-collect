@@ -173,7 +173,9 @@ function Navbar() {
 
   const user = session?.user;
   const sessionUserId = user?.id;
-  const verifiedRole = verifiedUser?.id === sessionUserId ? verifiedUser.role : null;
+  const verifiedRole = verifiedUser && verifiedUser.id === sessionUserId
+    ? verifiedUser.role
+    : null;
 
   useEffect(() => {
     if (!sessionUserId) return;

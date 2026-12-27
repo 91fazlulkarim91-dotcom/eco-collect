@@ -1,6 +1,6 @@
 import cors from "cors";
 import express from "express";
-import { default as helmet } from "helmet";
+import helmet from "helmet";
 import mongoose from "mongoose";
 import { env } from "./config/env.js";
 import { authenticate } from "./middleware/authenticate.js";
