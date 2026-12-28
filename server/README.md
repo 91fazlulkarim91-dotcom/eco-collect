@@ -62,27 +62,32 @@ Set these backend project environment variables for Production:
 | Variable | Production value |
 | --- | --- |
 | `NODE_ENV` | `production` |
-| `CLIENT_ORIGIN` | `https://eco-collect-odby.vercel.app` |
-| `BETTER_AUTH_URL` | `https://eco-collect-ymcq.vercel.app` |
+| `CLIENT_ORIGIN` | `https://eco-collect-one.vercel.app` |
+| `BETTER_AUTH_URL` | `https://eco-collect-o1oh.vercel.app` |
 | `MONGODB_URI` | Your MongoDB Atlas connection URI |
 | `BETTER_AUTH_SECRET` | A unique secret of at least 32 characters |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google OAuth credentials, configured together |
 
+The production runtime uses the exact frontend and API origins above for CORS
+and Better Auth, even if a previous deployment still has localhost values in
+`CLIENT_ORIGIN` or `BETTER_AUTH_URL`. Update those Vercel variables as shown
+and redeploy so the dashboard configuration matches the running application.
+
 Keep existing optional Gemini, Cloudinary, Stripe, and JWT variables as needed
 for enabled features. Add the deployed callback
-`https://eco-collect-ymcq.vercel.app/api/auth/callback/google` to the Google
+`https://eco-collect-o1oh.vercel.app/api/auth/callback/google` to the Google
 OAuth client's authorized redirect URIs. For MongoDB Atlas, allow Vercel
 function connections through the project's network access configuration.
 
 For the frontend Vercel project, set `NEXT_PUBLIC_API_URL` to
-`https://eco-collect-ymcq.vercel.app/api` and `NEXT_PUBLIC_APP_URL` to
-`https://eco-collect-odby.vercel.app` before building. These public variables
+`https://eco-collect-o1oh.vercel.app/api` and `NEXT_PUBLIC_APP_URL` to
+`https://eco-collect-one.vercel.app` before building. These public variables
 contain URLs only; keep all credentials in the backend project. Better Auth
 uses secure cross-site cookies in production and the API allows credentials
 only from the exact `CLIENT_ORIGIN` value.
 
-After deployment, check `https://eco-collect-ymcq.vercel.app/` and
-`https://eco-collect-ymcq.vercel.app/api/health`. The root check confirms the
+After deployment, check `https://eco-collect-o1oh.vercel.app/` and
+`https://eco-collect-o1oh.vercel.app/api/health`. The root check confirms the
 function is serving; the health endpoint should return `200` with
 `"database":"connected"` once Atlas is reachable. A `503` means to inspect
 the function logs and verify its environment values and Atlas network access.

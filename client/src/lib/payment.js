@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { authBaseUrl } from "@/lib/auth-client";
+import { apiBaseUrl, authBaseUrl } from "@/lib/auth-client";
 import { ApiRequestError } from "@/services/api-client";
 
 const CHECKOUT_SESSION_ID_PATTERN = /^cs_[A-Za-z0-9_]+$/;
@@ -48,14 +48,6 @@ const verifiedPaymentResponseSchema = z.object({
   }),
 });
 
-function getServerBaseUrl() {
-  const configuredUrl = process.env.NEXT_PUBLIC_SERVER_URL?.trim();
-  if (configuredUrl) {
-    return configuredUrl.replace(/\/+$/, "").replace(/\/api$/, "");
-  }
-  return authBaseUrl.replace(/\/+$/, "");
-}
-
 /**
  * Requests server-side verification of a Stripe Checkout session against the Express backend.
  *
@@ -103,8 +95,7 @@ export async function checkoutVerify(sessionId) {
     );
   }
 
-  const serverUrl = getServerBaseUrl();
-  const response = await fetch(`${serverUrl}/api/payments/verify`, {
+  const response = await fetch(`${apiBaseUrl}/payments/verify`, {
     method: "POST",
     headers: {
       "content-type": "application/json",

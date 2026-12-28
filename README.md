@@ -83,8 +83,8 @@ For production, build first, then run `npm run start:client` and
 
 | Variable | Purpose |
 | --- | --- |
-| `NEXT_PUBLIC_APP_URL` | Public base URL of the client |
-| `NEXT_PUBLIC_API_URL` | Public base URL of the API |
+| `NEXT_PUBLIC_APP_URL` | Public base URL of the client; production: `https://eco-collect-one.vercel.app` |
+| `NEXT_PUBLIC_API_URL` | Public API base URL ending in `/api`; production: `https://eco-collect-o1oh.vercel.app/api` |
 | `NEXT_PUBLIC_CONTACT_EMAIL` | Optional public organization email |
 | `NEXT_PUBLIC_CONTACT_PHONE` | Optional public organization phone |
 | `NEXT_PUBLIC_CONTACT_ADDRESS` | Optional public organization address |
@@ -109,13 +109,14 @@ category records.
 | `MONGODB_URI` | Yes | MongoDB connection URI, normally from Atlas. |
 | `BETTER_AUTH_URL` | Yes | Public API base URL; use HTTPS in production. |
 | `BETTER_AUTH_SECRET` | Yes | Private Better Auth signing/encryption secret of at least 32 characters. |
-| `GOOGLE_CLIENT_ID` | Yes | Google OAuth client ID. |
-| `GOOGLE_CLIENT_SECRET` | Yes | Private Google OAuth client secret. |
+| `GOOGLE_CLIENT_ID` | No | Google OAuth client ID; configure together with the secret to enable Google sign-in. |
+| `GOOGLE_CLIENT_SECRET` | No | Private Google OAuth client secret; configure together with the ID. |
 | `JWT_AUDIENCE` | No | Expected JWT audience; defaults to `ecocollect-api`. |
 | `GEMINI_API_KEY` | No | Enables the authenticated Gemini AI assistant. |
 | `GEMINI_MODEL` | No | Gemini model name; defaults to `gemini-2.5-flash`. |
 
 Google OAuth callback: `http://localhost:4000/api/auth/callback/google`.
+For Vercel Production, use `https://eco-collect-o1oh.vercel.app/api/auth/callback/google`.
 Public signup creates CUSTOMER accounts only. Create the first ADMIN with
 `npm run bootstrap:admin`; ADMIN users create OPERATOR accounts through
 `POST /api/v1/users/operators`.

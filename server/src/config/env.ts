@@ -109,12 +109,18 @@ if (!result.success) {
   throw new Error(`Invalid environment configuration: ${issues}`);
 }
 
+const isProduction = result.data.NODE_ENV === "production";
+
 export const env = {
   nodeEnv: result.data.NODE_ENV,
   port: result.data.PORT,
-  clientOrigin: result.data.CLIENT_ORIGIN,
+  clientOrigin: isProduction
+    ? "https://eco-collect-one.vercel.app"
+    : result.data.CLIENT_ORIGIN,
   mongoUri: result.data.MONGODB_URI,
-  betterAuthUrl: result.data.BETTER_AUTH_URL,
+  betterAuthUrl: isProduction
+    ? "https://eco-collect-o1oh.vercel.app"
+    : result.data.BETTER_AUTH_URL,
   betterAuthSecret: result.data.BETTER_AUTH_SECRET,
   googleClientId: result.data.GOOGLE_CLIENT_ID,
   googleClientSecret: result.data.GOOGLE_CLIENT_SECRET,
