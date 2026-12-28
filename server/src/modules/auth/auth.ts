@@ -18,10 +18,19 @@ export function createAuth(database: Db, client: MongoClient) {
       minPasswordLength: 12,
       maxPasswordLength: 128,
     },
-    socialProviders: {
-      google: {
-        clientId: env.googleClientId,
-        clientSecret: env.googleClientSecret,
+    socialProviders:
+      env.googleClientId && env.googleClientSecret
+        ? {
+            google: {
+              clientId: env.googleClientId,
+              clientSecret: env.googleClientSecret,
+            },
+          }
+        : {},
+    advanced: {
+      defaultCookieAttributes: {
+        sameSite: env.nodeEnv === "production" ? "none" : "lax",
+        secure: env.nodeEnv === "production",
       },
     },
     user: {

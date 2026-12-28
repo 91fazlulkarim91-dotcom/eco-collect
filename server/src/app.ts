@@ -35,6 +35,14 @@ export function createApp(auth: BetterAuthInstance) {
   app.use(helmet());
   app.use(cors({ origin: env.clientOrigin, credentials: true }));
 
+  app.get("/", (_request, response) => {
+    response.json({
+      service: "EcoCollect API",
+      status: "running",
+      health: "/api/health",
+    });
+  });
+
   registerAuthRoutes(app, auth);
 
   // Stripe webhook MUST receive the unmodified raw body before express.json().

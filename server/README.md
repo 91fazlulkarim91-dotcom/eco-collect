@@ -20,8 +20,8 @@ Copy-Item server\.env.example server\.env
 ```
 
 Edit `server/.env` and set the required Atlas connection string and a unique
-Better Auth secret, plus a Google OAuth client ID and secret. Generate a secret
-with:
+Better Auth secret. Google OAuth credentials are optional locally, but must be
+set together to enable Google sign-in. Generate a secret with:
 
 ```powershell
 node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
@@ -41,14 +41,51 @@ database or authentication provider.
 | `MONGODB_URI` | Yes | Atlas connection URI beginning with `mongodb+srv://` or `mongodb://`. Keep Atlas credentials in this ignored `.env` file. |
 | `BETTER_AUTH_URL` | Yes | Public base URL of this API, such as `http://localhost:4000`; use HTTPS in production. |
 | `BETTER_AUTH_SECRET` | Yes | Private Better Auth signing/encryption secret of at least 32 characters. Generate a unique value; do not commit it. |
-| `GOOGLE_CLIENT_ID` | Yes | OAuth client ID from the Google Cloud project. |
-| `GOOGLE_CLIENT_SECRET` | Yes | Private OAuth client secret from Google Cloud; never expose it to the client. |
+| `GOOGLE_CLIENT_ID` | No | OAuth client ID from Google Cloud. Configure with the matching secret to enable Google sign-in. |
+| `GOOGLE_CLIENT_SECRET` | No | Private OAuth client secret from Google Cloud; never expose it to the client. Configure with the client ID. |
 | `JWT_AUDIENCE` | No | Expected audience for API JWTs; defaults to `ecocollect-api`. Keep it consistent across token issuance and verification. |
 | `GEMINI_API_KEY` | No | Enables the authenticated AI assistant. Without it, `/api/v1/ai/chat` returns `503`. |
 | `GEMINI_MODEL` | No | Gemini model name; defaults to `gemini-2.5-flash`. |
 
 Configure this callback URL in Google Cloud, replacing the host in production:
 `http://localhost:4000/api/auth/callback/google`.
+
+## Deploy to Vercel
+
+Create a Vercel project for this backend with **Root Directory** set to
+`server`. Vercel detects the Express app exported by `src/index.ts`; keep the
+existing `src/server.ts` entry for local development. The API root (`/`) returns
+service information, and `/api/health` reports MongoDB readiness.
+
+Set these backend project environment variables for Production:
+
+| Variable | Production value |
+| --- | --- |
+| `NODE_ENV` | `production` |
+| `CLIENT_ORIGIN` | `https://eco-collect-odby.vercel.app` |
+| `BETTER_AUTH_URL` | `https://eco-collect-ymcq.vercel.app` |
+| `MONGODB_URI` | Your MongoDB Atlas connection URI |
+| `BETTER_AUTH_SECRET` | A unique secret of at least 32 characters |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google OAuth credentials, configured together |
+
+Keep existing optional Gemini, Cloudinary, Stripe, and JWT variables as needed
+for enabled features. Add the deployed callback
+`https://eco-collect-ymcq.vercel.app/api/auth/callback/google` to the Google
+OAuth client's authorized redirect URIs. For MongoDB Atlas, allow Vercel
+function connections through the project's network access configuration.
+
+For the frontend Vercel project, set `NEXT_PUBLIC_API_URL` to
+`https://eco-collect-ymcq.vercel.app/api` and `NEXT_PUBLIC_APP_URL` to
+`https://eco-collect-odby.vercel.app` before building. These public variables
+contain URLs only; keep all credentials in the backend project. Better Auth
+uses secure cross-site cookies in production and the API allows credentials
+only from the exact `CLIENT_ORIGIN` value.
+
+After deployment, check `https://eco-collect-ymcq.vercel.app/` and
+`https://eco-collect-ymcq.vercel.app/api/health`. The root check confirms the
+function is serving; the health endpoint should return `200` with
+`"database":"connected"` once Atlas is reachable. A `503` means to inspect
+the function logs and verify its environment values and Atlas network access.
 
 ## Initial administrator
 

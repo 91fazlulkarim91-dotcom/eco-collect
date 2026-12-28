@@ -17,8 +17,8 @@ const environmentSchema = z.object({
     ),
   BETTER_AUTH_URL: z.string().url(),
   BETTER_AUTH_SECRET: z.string().min(32),
-  GOOGLE_CLIENT_ID: z.string().min(1),
-  GOOGLE_CLIENT_SECRET: z.string().min(1),
+  GOOGLE_CLIENT_ID: z.string().trim().optional().transform((value) => value || undefined),
+  GOOGLE_CLIENT_SECRET: z.string().trim().optional().transform((value) => value || undefined),
   JWT_AUDIENCE: z.string().min(1).default("ecocollect-api"),
   GEMINI_API_KEY: z
     .string()
@@ -89,6 +89,13 @@ const environmentSchema = z.object({
       code: "custom",
       path: ["CLOUDINARY_CLOUD_NAME"],
       message: "must contain only letters, numbers, underscores, or hyphens",
+    });
+  }
+  if (Boolean(value.GOOGLE_CLIENT_ID) !== Boolean(value.GOOGLE_CLIENT_SECRET)) {
+    context.addIssue({
+      code: "custom",
+      path: ["GOOGLE_CLIENT_ID"],
+      message: "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be configured together.",
     });
   }
 });
