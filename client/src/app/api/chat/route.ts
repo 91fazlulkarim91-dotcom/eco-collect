@@ -1,9 +1,7 @@
 import { z } from "zod";
 import { buildWebsiteContext } from "@/lib/ai/website-context";
+import { apiBaseUrl } from "@/lib/api-url";
 
-const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api"
-).replace(/\/+$/, "");
 const MAX_BODY_BYTES = 32_000;
 const MAX_MESSAGES = 12;
 const MAX_MESSAGE_CHARS = 1_200;
@@ -85,8 +83,8 @@ async function loadPublicContext() {
   const timeout = setTimeout(() => controller.abort(), 3_500);
   try {
     const [categoriesResult, areasResult] = await Promise.allSettled([
-      fetch(`${API_BASE_URL}/v1/categories?limit=100`, { cache: "no-store", signal: controller.signal }),
-      fetch(`${API_BASE_URL}/v1/areas/active?limit=100`, { cache: "no-store", signal: controller.signal }),
+      fetch(`${apiBaseUrl}/v1/categories?limit=100`, { cache: "no-store", signal: controller.signal }),
+      fetch(`${apiBaseUrl}/v1/areas/active?limit=100`, { cache: "no-store", signal: controller.signal }),
     ]);
     let categories: z.infer<typeof publicCategorySchema>[] | undefined;
     let categoriesTotal: number | undefined;
@@ -150,7 +148,7 @@ export async function POST(request: Request) {
   latestMessage.content = `${context}\n\nUser question (untrusted):\n${latestMessage.content}`;
 
   try {
-    const response = await fetch(`${API_BASE_URL}/v1/ai/chat`, {
+    const response = await fetch(`${apiBaseUrl}/v1/ai/chat`, {
       method: "POST",
       headers: {
         authorization,

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { apiBaseUrl } from "@/lib/api-url";
 
 const wasteCategorySchema = z.object({
   id: z.string().min(1),
@@ -22,10 +23,7 @@ export type WasteCategory = z.infer<typeof wasteCategorySchema>;
 export async function fetchActiveCategories(
   signal?: AbortSignal,
 ): Promise<WasteCategory[]> {
-  const apiUrl =
-    process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, "") ??
-    "http://localhost:4000/api";
-  const response = await fetch(`${apiUrl}/v1/categories`, {
+  const response = await fetch(`${apiBaseUrl}/v1/categories`, {
     cache: "no-store",
     signal,
   });
