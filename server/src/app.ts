@@ -1,6 +1,7 @@
 import cors from "cors";
 import express from "express";
-import helmet from "helmet";
+import { createRequire } from "node:module";
+import type { RequestHandler } from "express";
 import mongoose from "mongoose";
 import { env } from "./config/env.js";
 import { authenticate } from "./middleware/authenticate.js";
@@ -23,7 +24,9 @@ import { createRequestsRouter } from "./modules/requests/requests.routes.js";
 import { createUploadsRouter } from "./modules/uploads/uploads.routes.js";
 import { registerAuthRoutes } from "./routes/auth.routes.js";
 import { createUsersRouter } from "./routes/users.routes.js";
+const require = createRequire(import.meta.url);
 
+const helmet = require("helmet") as () => RequestHandler;
 export function createApp(auth: BetterAuthInstance) {
   const app = express();
 
