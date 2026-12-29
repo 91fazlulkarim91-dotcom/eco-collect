@@ -1,6 +1,7 @@
 import mongoose, { type HydratedDocument } from "mongoose";
 import { AppError } from "../../utils/app-error.js";
 import { escapeRegex, getListOptions } from "../../utils/list-query.js";
+import { serializeRecord } from "../../utils/serialize.js";
 import { Area, type AreaRecord } from "../areas/area.model.js";
 import { AdministrativeLocation } from "../locations/location.model.js";
 import { Category, type CategoryRecord } from "../categories/category.model.js";
@@ -183,7 +184,7 @@ export async function getRequest(
   return {
     ...request,
     paymentStatus: payment?.status ?? null,
-    payment: payment ?? null,
+    payment: payment ? serializeRecord(payment) : null,
   };
 }
 

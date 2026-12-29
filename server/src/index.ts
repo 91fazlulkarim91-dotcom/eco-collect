@@ -20,8 +20,7 @@ async function initializeApp(): Promise<Express> {
 function getApp(): Promise<Express> {
   if (!appPromise) {
     const pending = initializeApp();
-    let initialized: Promise<Express>;
-    initialized = pending.catch((error: unknown) => {
+    const initialized = pending.catch((error: unknown) => {
       if (appPromise === initialized) appPromise = undefined;
       throw error;
     });
