@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft, CheckCircle2, Clock3, MapPin, PackageCheck } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -36,6 +36,7 @@ function RequestDetail({ requestId }: { requestId: string }) {
   const [actionError, setActionError] = useState("");
   const [notice, setNotice] = useState("");
   const [checkingOut, setCheckingOut] = useState(false);
+  const checkoutInFlight = useRef(false);
 
   async function handleCancel() {
     if (!request) return;
@@ -57,6 +58,8 @@ function RequestDetail({ requestId }: { requestId: string }) {
 
   async function handleCheckout() {
     if (!request) return;
+    if (checkoutInFlight.current) return;
+    checkoutInFlight.current = true;
     setCheckingOut(true);
     setActionError("");
     try {
@@ -65,6 +68,7 @@ function RequestDetail({ requestId }: { requestId: string }) {
     } catch (cause) {
       setActionError(cause instanceof Error ? cause.message : "Could not start payment.");
       setCheckingOut(false);
+      checkoutInFlight.current = false;
     }
   }
 

@@ -79,8 +79,15 @@ export const errorHandler: ErrorRequestHandler = (
     appError = new AppError(500, "INTERNAL_SERVER_ERROR", "An unexpected error occurred.");
   }
 
+  const safeProductionMessages = new Set([
+    "STRIPE_NOT_CONFIGURED",
+    "DATABASE_UNAVAILABLE",
+    "SERVICE_UNAVAILABLE",
+  ]);
   const message =
-    appError.statusCode >= 500 && env.nodeEnv === "production"
+    appError.statusCode >= 500 &&
+    env.nodeEnv === "production" &&
+    !safeProductionMessages.has(appError.code)
       ? "An unexpected error occurred."
       : appError.message;
 

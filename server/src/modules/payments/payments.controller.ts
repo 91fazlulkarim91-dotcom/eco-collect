@@ -7,6 +7,7 @@ import { getValidatedInput } from "../../utils/validated-input.js";
 import { getRouteParam } from "../../utils/route-param.js";
 import {
   updatePaymentStatusSchema,
+  requestCheckoutSchema,
   type PaymentListInput,
   type VerifyStripePaymentInput,
 } from "./payments.validation.js";
@@ -73,7 +74,7 @@ export const verifyStripePaymentController: RequestHandler = asyncHandler(
 
 export const createRequestCheckoutController: RequestHandler = asyncHandler(
   async (request, response) => {
-    const input = getValidatedInput<{ requestId: string }>(response);
+    const input = getValidatedInput<z.infer<typeof requestCheckoutSchema>>(response);
     const result = await createRequestCheckout(
       request.authUser!.id,
       input.requestId,

@@ -64,10 +64,19 @@ export function createApp(auth: BetterAuthInstance) {
 
   app.get("/api/health", (_request, response) => {
     const connected = mongoose.connection.readyState === 1;
+    const stripeMode = env.stripeSecretKey
+      ? env.stripeSecretKey.includes("_test_")
+        ? "test"
+        : env.stripeSecretKey.includes("_live_")
+          ? "live"
+          : "unknown"
+      : "missing";
 
     response.status(connected ? 200 : 503).json({
       status: connected ? "ok" : "unavailable",
       database: connected ? "connected" : "disconnected",
+      stripeConfigured: Boolean(env.stripeSecretKey),
+      stripeMode,
     });
   });
 

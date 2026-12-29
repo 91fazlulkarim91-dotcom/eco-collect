@@ -1,7 +1,8 @@
 import "dotenv/config";
 import Stripe from "stripe";
+import { env } from "./env.js";
 
-const stripeSecretKey = process.env.STRIPE_SECRET_KEY?.trim();
+const stripeSecretKey = env.stripeSecretKey?.trim();
 
 if (!stripeSecretKey) {
   throw new Error(
