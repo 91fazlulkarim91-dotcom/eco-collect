@@ -74,6 +74,68 @@ npm run typecheck:server
 npm --prefix server test
 ```
 
+## Demo accounts
+
+Demo accounts are disabled by default. To create them, configure all demo
+environment variables in the backend environment, then run:
+
+```powershell
+Set-Location server
+$env:DEMO_ENV_ENABLED = "true"
+$env:DEMO_ENVIRONMENT = "demo"
+$env:DEMO_ADMIN_NAME = "<Admin Demo name>"
+$env:DEMO_ADMIN_EMAIL = "<admin demo email>"
+$env:DEMO_ADMIN_PASSWORD = "<admin demo password>"
+$env:DEMO_ADMIN_PHONE = "<admin demo phone>"
+$env:DEMO_OPERATOR_NAME = "<Operator Demo name>"
+$env:DEMO_OPERATOR_EMAIL = "<operator demo email>"
+$env:DEMO_OPERATOR_PASSWORD = "<operator demo password>"
+$env:DEMO_OPERATOR_PHONE = "<operator demo phone>"
+$env:DEMO_CUSTOMER_NAME = "<Customer Demo name>"
+$env:DEMO_CUSTOMER_EMAIL = "<customer demo email>"
+$env:DEMO_CUSTOMER_PASSWORD = "<customer demo password>"
+$env:DEMO_CUSTOMER_PHONE = "<customer demo phone>"
+npm run seed:demos
+Remove-Item Env:DEMO_ENV_ENABLED, Env:DEMO_ENVIRONMENT, Env:DEMO_ADMIN_NAME,
+  Env:DEMO_ADMIN_EMAIL, Env:DEMO_ADMIN_PASSWORD, Env:DEMO_ADMIN_PHONE,
+  Env:DEMO_OPERATOR_NAME, Env:DEMO_OPERATOR_EMAIL, Env:DEMO_OPERATOR_PASSWORD,
+  Env:DEMO_OPERATOR_PHONE, Env:DEMO_CUSTOMER_NAME, Env:DEMO_CUSTOMER_EMAIL,
+  Env:DEMO_CUSTOMER_PASSWORD, Env:DEMO_CUSTOMER_PHONE
+```
+
+The seed is idempotent. It uses Better Auth's email/password signup and
+password hashing flow. Existing unmarked accounts with the configured demo
+email are never overwritten; change the demo email or remove the conflicting
+account manually.
+
+Required environment variable names:
+
+```text
+DEMO_ENV_ENABLED
+DEMO_ENVIRONMENT
+DEMO_ADMIN_NAME
+DEMO_ADMIN_EMAIL
+DEMO_ADMIN_PASSWORD
+DEMO_ADMIN_PHONE
+DEMO_OPERATOR_NAME
+DEMO_OPERATOR_EMAIL
+DEMO_OPERATOR_PASSWORD
+DEMO_OPERATOR_PHONE
+DEMO_CUSTOMER_NAME
+DEMO_CUSTOMER_EMAIL
+DEMO_CUSTOMER_PASSWORD
+DEMO_CUSTOMER_PHONE
+```
+
+Set `DEMO_ENV_ENABLED=true` and `DEMO_ENVIRONMENT=demo`. Configure all demo
+credentials explicitly. Never use default/demo passwords in production.
+
+After seeding, log in through the frontend:
+
+- Admin Demo → `/admin/dashboard`
+- Operator Demo → `/operator/dashboard`
+- Customer Demo → `/dashboard`
+
 For production, build first, then run `npm run start:client` and
 `npm run start:server` in separate terminals.
 

@@ -53,6 +53,15 @@ export function createAuth(database: Db, client: MongoClient) {
             output: z.boolean().optional(),
           },
         },
+        demoAccount: {
+          type: "boolean",
+          required: false,
+          defaultValue: false,
+          input: false,
+          validator: {
+            output: z.boolean().optional(),
+          },
+        },
         phone: {
           type: "string",
           required: false,
