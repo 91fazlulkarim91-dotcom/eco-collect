@@ -1,12 +1,17 @@
 import mongoose, { type ClientSession } from "mongoose";
 import type Stripe from "stripe";
 import { createNotification } from "../notifications/notifications.service.js";
+import { CollectionRequest } from "../requests/request.model.js";
 import { Payment } from "./payment.model.js";
 import { isEligibleSubscriptionStatus } from "./payments.service.js";
 import { StripeWebhookEvent } from "./stripe-webhook-event.model.js";
 
 const handledStripeEvents = new Set<string>([
   "checkout.session.completed",
+  "checkout.session.expired",
+  "payment_intent.succeeded",
+  "payment_intent.payment_failed",
+  "charge.refunded",
   "invoice.paid",
   "invoice.payment_failed",
   "customer.subscription.updated",
@@ -338,6 +343,102 @@ async function claimWebhookEvent(
   }
 }
 
+async function handleRequestCheckoutCompleted(
+  event: Stripe.Event,
+  checkoutSession: Stripe.Checkout.Session,
+  dbSession: ClientSession,
+): Promise<void> {
+  const requestId = checkoutSession.metadata?.requestId?.trim();
+  const customerId = checkoutSession.metadata?.customerId?.trim();
+  const paymentId = checkoutSession.metadata?.paymentId?.trim();
+  if (!requestId || !customerId || !paymentId) return;
+  if (checkoutSession.client_reference_id?.trim() !== customerId) return;
+  if (checkoutSession.payment_status !== "paid") return;
+
+  const payment = await Payment.findById(paymentId).session(dbSession);
+  if (!payment || payment.requestId?.toString() !== requestId || payment.customerId !== customerId) return;
+  const request = await CollectionRequest.findById(requestId).session(dbSession);
+  if (!request || request.customerId !== customerId) return;
+
+  const paymentIntent = getStripeObjectId(checkoutSession.payment_intent);
+  const now = new Date();
+  payment.status = "PAID";
+  payment.paymentStatus = checkoutSession.payment_status;
+  payment.method = "STRIPE";
+  payment.sessionId = checkoutSession.id;
+  if (paymentIntent) payment.paymentIntent = paymentIntent;
+  payment.gatewayReference = paymentIntent ?? checkoutSession.id;
+  payment.stripeEventId = event.id;
+  payment.paidAt = now;
+  payment.statusHistory.push({
+    status: "PAID",
+    actorId: "stripe-webhook",
+    changedAt: now,
+  });
+  await payment.save({ session: dbSession });
+}
+
+async function handleCheckoutSessionExpired(
+  event: Stripe.Event,
+  checkoutSession: Stripe.Checkout.Session,
+  dbSession: ClientSession,
+): Promise<void> {
+  const payment = await Payment.findOne({ sessionId: checkoutSession.id }).session(dbSession);
+  if (!payment || payment.status === "PAID" || payment.status === "REFUNDED") return;
+  payment.status = "CANCELLED";
+  payment.paymentStatus = "expired";
+  payment.stripeEventId = event.id;
+  payment.statusHistory.push({
+    status: "CANCELLED",
+    actorId: "stripe-webhook",
+    changedAt: new Date(),
+  });
+  await payment.save({ session: dbSession });
+}
+
+async function handlePaymentIntentState(
+  event: Stripe.Event,
+  paymentIntent: Stripe.PaymentIntent,
+  state: "PAID" | "FAILED",
+  dbSession: ClientSession,
+): Promise<void> {
+  const payment = await Payment.findOne({ paymentIntent: paymentIntent.id }).session(dbSession);
+  if (!payment) return;
+  if (state === "PAID" && payment.status === "PAID") return;
+  payment.status = state;
+  payment.paymentStatus = state === "PAID" ? "succeeded" : "failed";
+  payment.method = "STRIPE";
+  payment.gatewayReference = paymentIntent.id;
+  payment.stripeEventId = event.id;
+  if (state === "PAID") payment.paidAt = new Date();
+  payment.statusHistory.push({
+    status: state,
+    actorId: "stripe-webhook",
+    changedAt: new Date(),
+  });
+  await payment.save({ session: dbSession });
+}
+
+async function handleChargeRefunded(
+  event: Stripe.Event,
+  charge: Stripe.Charge,
+  dbSession: ClientSession,
+): Promise<void> {
+  const paymentIntent = getStripeObjectId(charge.payment_intent);
+  if (!paymentIntent) return;
+  const payment = await Payment.findOne({ paymentIntent }).session(dbSession);
+  if (!payment || payment.status === "REFUNDED") return;
+  payment.status = "REFUNDED";
+  payment.paymentStatus = "refunded";
+  payment.stripeEventId = event.id;
+  payment.statusHistory.push({
+    status: "REFUNDED",
+    actorId: "stripe-webhook",
+    changedAt: new Date(),
+  });
+  await payment.save({ session: dbSession });
+}
+
 async function handleCheckoutSessionCompleted(
   stripeClient: Stripe,
   event: Stripe.Event,
@@ -345,6 +446,10 @@ async function handleCheckoutSessionCompleted(
   usersCollection: mongoose.mongo.Collection,
   dbSession: ClientSession,
 ): Promise<void> {
+  if (checkoutSession.mode === "payment") {
+    await handleRequestCheckoutCompleted(event, checkoutSession, dbSession);
+    return;
+  }
   if (checkoutSession.mode !== "subscription") {
     return;
   }
@@ -761,6 +866,36 @@ export async function processStripeWebhookEvent(
             event,
             event.data.object as Stripe.Checkout.Session,
             usersCollection,
+            dbSession,
+          );
+          break;
+        case "checkout.session.expired":
+          await handleCheckoutSessionExpired(
+            event,
+            event.data.object as Stripe.Checkout.Session,
+            dbSession,
+          );
+          break;
+        case "payment_intent.succeeded":
+          await handlePaymentIntentState(
+            event,
+            event.data.object as Stripe.PaymentIntent,
+            "PAID",
+            dbSession,
+          );
+          break;
+        case "payment_intent.payment_failed":
+          await handlePaymentIntentState(
+            event,
+            event.data.object as Stripe.PaymentIntent,
+            "FAILED",
+            dbSession,
+          );
+          break;
+        case "charge.refunded":
+          await handleChargeRefunded(
+            event,
+            event.data.object as Stripe.Charge,
             dbSession,
           );
           break;

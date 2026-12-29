@@ -7,6 +7,7 @@ import {
   getPaymentController,
   listPaymentsController,
   updatePaymentStatusController,
+  createRequestCheckoutController,
   verifyStripePaymentController,
 } from "./payments.controller.js";
 import {
@@ -14,6 +15,7 @@ import {
   paymentListSchema,
   updatePaymentStatusSchema,
   verifyStripePaymentSchema,
+  requestCheckoutSchema,
 } from "./payments.validation.js";
 
 export function createPaymentsRouter(auth: BetterAuthInstance): Router {
@@ -26,6 +28,12 @@ export function createPaymentsRouter(auth: BetterAuthInstance): Router {
     verifyStripePaymentController,
   );
   router.use(authenticate(auth), authorizeRoles("ADMIN", "CUSTOMER"));
+  router.post(
+    "/request/checkout",
+    authorizeRoles("CUSTOMER"),
+    validateRequest(requestCheckoutSchema),
+    createRequestCheckoutController,
+  );
   router.get("/", validateRequest(paymentListSchema, "query"), listPaymentsController);
   router.patch(
     "/:id/status",

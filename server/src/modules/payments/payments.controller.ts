@@ -13,6 +13,7 @@ import {
 import {
   getPayment,
   listPayments,
+  createRequestCheckout,
   updatePaymentStatus,
   verifyStripePayment,
 } from "./payments.service.js";
@@ -65,6 +66,18 @@ export const verifyStripePaymentController: RequestHandler = asyncHandler(
       request.authUser!.id,
       input.sessionId,
     );
+
     response.status(200).json({ data: result });
+  },
+);
+
+export const createRequestCheckoutController: RequestHandler = asyncHandler(
+  async (request, response) => {
+    const input = getValidatedInput<{ requestId: string }>(response);
+    const result = await createRequestCheckout(
+      request.authUser!.id,
+      input.requestId,
+    );
+    response.status(201).json({ data: result });
   },
 );

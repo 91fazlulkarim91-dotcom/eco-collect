@@ -2,6 +2,7 @@
 
 import { ArrowLeft, CheckCircle2, Clock3, MapPin, PackageCheck } from "lucide-react";
 import { useCallback, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmationDialog } from "@/components/ui/modal";
@@ -9,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAsyncResource } from "@/hooks/use-async-resource";
 import {
   cancelCustomerRequest,
+  createRequestCheckout,
   fetchCustomerRequest,
 } from "@/services/customer-api";
 import {
@@ -22,6 +24,8 @@ import {
 const cancelableStatuses = new Set(["REQUESTED", "APPROVED", "SCHEDULED"]);
 
 function RequestDetail({ requestId }: { requestId: string }) {
+  const searchParams = useSearchParams();
+  const paymentResult = searchParams.get("payment");
   const loadRequest = useCallback(
     () => fetchCustomerRequest(requestId),
     [requestId],
@@ -31,6 +35,7 @@ function RequestDetail({ requestId }: { requestId: string }) {
   const [canceling, setCanceling] = useState(false);
   const [actionError, setActionError] = useState("");
   const [notice, setNotice] = useState("");
+  const [checkingOut, setCheckingOut] = useState(false);
 
   async function handleCancel() {
     if (!request) return;
@@ -47,6 +52,20 @@ function RequestDetail({ requestId }: { requestId: string }) {
     } finally {
       setCanceling(false);
     }
+
+  }
+
+  async function handleCheckout() {
+    if (!request) return;
+    setCheckingOut(true);
+    setActionError("");
+    try {
+      const checkout = await createRequestCheckout(request.id);
+      window.location.assign(checkout.url);
+    } catch (cause) {
+      setActionError(cause instanceof Error ? cause.message : "Could not start payment.");
+      setCheckingOut(false);
+    }
   }
 
   if (loading) {
@@ -59,6 +78,15 @@ function RequestDetail({ requestId }: { requestId: string }) {
   }
   if (error) return <CustomerError message={error} onRetry={reload} />;
   if (!request) return null;
+
+  const paymentNotice =
+    paymentResult === "success"
+      ? request.paymentStatus === "PAID"
+        ? "Your payment has been confirmed."
+        : "Your payment is being confirmed by Stripe. This page will update when confirmation arrives."
+      : paymentResult === "cancelled"
+        ? "Checkout was cancelled. You can retry payment when ready."
+        : "";
 
   const items = request.items ?? [
     {
@@ -87,6 +115,9 @@ function RequestDetail({ requestId }: { requestId: string }) {
       />
       {notice ? (
         <p role="status" className="mb-4 rounded-xl bg-secondary px-4 py-3 text-sm text-primary">{notice}</p>
+      ) : null}
+      {paymentNotice ? (
+        <p role="status" className="mb-4 rounded-xl bg-secondary px-4 py-3 text-sm text-primary">{paymentNotice}</p>
       ) : null}
       {actionError ? (
         <p role="alert" className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">{actionError}</p>
@@ -244,6 +275,11 @@ function RequestDetail({ requestId }: { requestId: string }) {
                       <span className="text-muted-foreground">Method</span>
                       <span>{request.payment.method.replaceAll("_", " ")}</span>
                     </div>
+                  ) : null}
+                  {request.paymentStatus === "UNPAID" || request.paymentStatus === "FAILED" ? (
+                    <Button type="button" onClick={() => void handleCheckout()} disabled={checkingOut}>
+                      {checkingOut ? "Opening secure checkout…" : "Pay securely with Stripe"}
+                    </Button>
                   ) : null}
                 </>
               ) : null}

@@ -320,6 +320,16 @@ export async function fetchCustomerPayments(params: {
   );
 }
 
+export async function createRequestCheckout(requestId: string) {
+  return parseData(
+    await authenticatedApiRequest("/payments/request/checkout", {
+      method: "POST",
+      body: JSON.stringify({ requestId }),
+    }),
+    z.object({ sessionId: z.string(), url: z.string().url() }),
+  );
+}
+
 export async function fetchCustomerProfile() {
   return parseData(
     await authenticatedApiRequest("/users/me/profile"),

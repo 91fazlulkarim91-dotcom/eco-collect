@@ -36,5 +36,18 @@ export const verifyStripePaymentSchema = z
   })
   .strict();
 
+export const requestCheckoutSchema = z
+  .object({ requestId: z.string().regex(/^[\da-f]{24}$/i) })
+  .strict();
+
+export const requestCheckoutVerifySchema = z
+  .object({
+    sessionId: z
+      .string()
+      .trim()
+      .regex(/^cs_[A-Za-z0-9_]+$/, "A valid Stripe Checkout sessionId is required."),
+  })
+  .strict();
+
 export type PaymentListInput = z.infer<typeof paymentListSchema>;
 export type VerifyStripePaymentInput = z.infer<typeof verifyStripePaymentSchema>;

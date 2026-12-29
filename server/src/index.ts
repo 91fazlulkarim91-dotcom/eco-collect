@@ -38,7 +38,7 @@ app.use(
   cors({
     origin(origin, callback) {
       if (
-        origin === "https://eco-collect-odby.vercel.app" ||
+        origin === "https://eco-collect-one.vercel.app" ||
         (origin !== undefined &&
           /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(origin))
       ) {

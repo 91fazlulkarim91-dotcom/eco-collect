@@ -36,6 +36,7 @@ export interface PaymentRecord {
   customerEmail?: string;
   paymentIntent?: string;
   subscriptionId?: string;
+  paidAt?: Date;
   statusHistory: {
     status: PaymentStatus;
     actorId: string;
@@ -87,6 +88,7 @@ const paymentSchema = new Schema<PaymentRecord>(
     customerEmail: { type: String, trim: true, lowercase: true, maxlength: 320 },
     paymentIntent: { type: String, trim: true, maxlength: 255 },
     subscriptionId: { type: String, trim: true, maxlength: 255, index: true },
+    paidAt: { type: Date },
     statusHistory: {
       type: [
         new Schema(

@@ -229,6 +229,105 @@ export async function getPayment(
   return payment;
 }
 
+export async function createRequestCheckout(
+  userId: string,
+  requestId: string,
+) {
+  const request = await CollectionRequest.findOne({
+    _id: requestId,
+    customerId: userId,
+  }).lean();
+  if (!request) {
+    throw new AppError(404, "REQUEST_NOT_FOUND", "Collection request not found.");
+  }
+  const payment = await Payment.findOne({ requestId: request._id });
+  if (!payment) {
+    throw new AppError(404, "PAYMENT_NOT_FOUND", "Payment invoice not found.");
+  }
+  if (payment.status === "PAID") {
+    throw new AppError(409, "PAYMENT_ALREADY_PAID", "This request has already been paid.");
+  }
+  if (payment.status === "CANCELLED") {
+    throw new AppError(409, "PAYMENT_CANCELLED", "This payment invoice was cancelled.");
+  }
+
+  let stripeClient: Stripe;
+  try {
+    const stripeModule = await import("../../config/stripe.js");
+    stripeClient = stripeModule.stripe;
+  } catch (error) {
+    console.error("Stripe configuration error:", error);
+    throw new AppError(503, "STRIPE_NOT_CONFIGURED", "Stripe checkout is not configured.");
+  }
+
+  if (payment.status === "PENDING" && payment.sessionId) {
+    try {
+      const existingSession = await stripeClient.checkout.sessions.retrieve(payment.sessionId);
+      if (existingSession.status === "open" && existingSession.url) {
+        return { sessionId: existingSession.id, url: existingSession.url };
+      }
+    } catch (error) {
+      if (getStripeErrorType(error) !== "StripeInvalidRequestError") throw error;
+    }
+  }
+
+  const amount = request.totalPrice;
+  const unitAmount = Math.round(amount * 100);
+  if (!Number.isFinite(unitAmount) || unitAmount <= 0) {
+    throw new AppError(400, "INVALID_PAYMENT_AMOUNT", "The request payment amount is invalid.");
+  }
+
+  const session = await stripeClient.checkout.sessions.create({
+    mode: "payment",
+    line_items: [{
+      quantity: 1,
+      price_data: {
+        currency: "bdt",
+        unit_amount: unitAmount,
+        product_data: {
+          name: `EcoCollect request ${request.requestNumber}`,
+          description: "Waste collection request payment",
+        },
+      },
+    }],
+    client_reference_id: userId,
+    metadata: {
+      requestId: request._id.toString(),
+      customerId: userId,
+      paymentId: payment.id,
+      paymentType: "REQUEST",
+    },
+    payment_intent_data: {
+      metadata: {
+        requestId: request._id.toString(),
+        customerId: userId,
+        paymentId: payment.id,
+        paymentType: "REQUEST",
+      },
+    },
+    success_url: `${env.clientOrigin}/dashboard/requests/${request._id.toString()}?payment=success&session_id={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${env.clientOrigin}/dashboard/requests/${request._id.toString()}?payment=cancelled`,
+  });
+  if (!session.url) {
+    throw new AppError(500, "CHECKOUT_SESSION_URL_MISSING", "Stripe did not return a checkout URL.");
+  }
+
+  payment.status = "PENDING";
+  payment.statusHistory.push({
+    status: "PENDING",
+    actorId: userId,
+    changedAt: new Date(),
+  });
+  payment.amount = amount;
+  payment.currency = "BDT";
+  payment.method = "STRIPE";
+  payment.sessionId = session.id;
+  payment.gatewayReference = session.id;
+  payment.paymentStatus = "unpaid";
+  await payment.save();
+  return { sessionId: session.id, url: session.url };
+}
+
 export async function updatePaymentStatus(
   paymentId: string,
   adminId: string,
