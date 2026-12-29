@@ -6,7 +6,7 @@ import type { RequestHandler } from "express";
 const helmet = helmetImport as unknown as (
   options?: Record<string, unknown>
 ) => RequestHandler;
-import mongoose from "mongoose";
+import type { Db } from "mongodb";
 import { env } from "./config/env.js";
 import { authenticate } from "./middleware/authenticate.js";
 import { errorHandler } from "./middleware/error-handler.js";
@@ -28,8 +28,9 @@ import { createRequestsRouter } from "./modules/requests/requests.routes.js";
 import { createUploadsRouter } from "./modules/uploads/uploads.routes.js";
 import { registerAuthRoutes } from "./routes/auth.routes.js";
 import { createUsersRouter } from "./routes/users.routes.js";
+import { buildHealthDiagnostic, pingDatabase } from "./config/health.js";
 
-export function createApp(auth: BetterAuthInstance) {
+export function createApp(auth: BetterAuthInstance, database: Db) {
   const app = express();
 
   app.use(helmet());
@@ -62,22 +63,16 @@ export function createApp(auth: BetterAuthInstance) {
 
   app.use(express.json({ limit: "1mb" }));
 
-  app.get("/api/health", (_request, response) => {
-    const connected = mongoose.connection.readyState === 1;
-    const stripeMode = env.stripeSecretKey
-      ? env.stripeSecretKey.includes("_test_")
-        ? "test"
-        : env.stripeSecretKey.includes("_live_")
-          ? "live"
-          : "unknown"
-      : "missing";
-
-    response.status(connected ? 200 : 503).json({
-      status: connected ? "ok" : "unavailable",
-      database: connected ? "connected" : "disconnected",
-      stripeConfigured: Boolean(env.stripeSecretKey),
-      stripeMode,
-    });
+  app.get("/api/health", async (_request, response) => {
+    const connected = await pingDatabase(database);
+    const diagnostic = buildHealthDiagnostic(
+      connected,
+      env.stripeSecretKey,
+      env.stripeWebhookSecret,
+      env.stripePriceIdMonthly,
+      env.stripePriceIdYearly,
+    );
+    response.status(connected ? 200 : 503).json(diagnostic);
   });
 
   app.use("/api/v1/categories", createCategoriesRouter(auth));

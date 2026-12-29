@@ -1,11 +1,12 @@
 import type { RequestHandler } from "express";
 import type Stripe from "stripe";
+import { env } from "../../config/env.js";
 import { asyncHandler } from "../../utils/async-handler.js";
 import { processStripeWebhookEvent } from "./stripe-webhook.service.js";
 
 export const stripeWebhookController: RequestHandler = asyncHandler(
   async (request, response) => {
-    const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET?.trim();
+    const webhookSecret = env.stripeWebhookSecret?.trim();
     if (!webhookSecret) {
       console.error("Missing STRIPE_WEBHOOK_SECRET environment variable.");
       response.status(503).json({

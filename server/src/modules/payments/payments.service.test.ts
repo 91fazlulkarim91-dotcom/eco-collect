@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { AppError } from "../../utils/app-error.js";
+import { buildHealthDiagnostic, getStripeMode } from "../../config/health.js";
+import { createStripeClient } from "../../config/stripe-client.js";
 import {
   assertAllowedSubscriptionPrice,
   canTransitionPayment,
@@ -18,6 +20,51 @@ test("payment records allow only forward payment and refund transitions", () => 
   assert.equal(canTransitionPayment("PENDING", "CANCELLED"), true);
   assert.equal(canTransitionPayment("FAILED", "PAID"), false);
   assert.equal(canTransitionPayment("REFUNDED", "PAID"), false);
+});
+
+test("health diagnostics distinguish missing, test, live, and database failure", () => {
+  assert.deepEqual(buildHealthDiagnostic(false, undefined), {
+    status: "unavailable",
+    database: "disconnected",
+    stripeConfigured: false,
+    stripeMode: "missing",
+    webhookConfigured: false,
+    monthlyPriceConfigured: false,
+    yearlyPriceConfigured: false,
+  });
+  assert.deepEqual(buildHealthDiagnostic(
+    true,
+    "sk_test_123",
+    "whsec_123",
+    "price_monthly",
+    "price_yearly",
+  ), {
+    status: "ok",
+    database: "connected",
+    stripeConfigured: true,
+    stripeMode: "test",
+    webhookConfigured: true,
+    monthlyPriceConfigured: true,
+    yearlyPriceConfigured: true,
+  });
+  assert.equal(getStripeMode("sk_live_123"), "live");
+  assert.equal(getStripeMode("rk_test_123"), "test");
+});
+
+test("Stripe client creation rejects missing, publishable, invalid, and initialization-failing keys", () => {
+  assert.throws(() => createStripeClient(undefined), /Missing STRIPE_SECRET_KEY/);
+  assert.throws(() => createStripeClient("pk_test_123"), /publishable/);
+  assert.throws(() => createStripeClient("not-a-stripe-key"), /Invalid STRIPE_SECRET_KEY/);
+  assert.throws(
+    () =>
+      createStripeClient("sk_test_123", () => {
+        throw new Error("constructor failed");
+      }),
+    /constructor failed/,
+  );
+  assert.doesNotThrow(() =>
+    createStripeClient("sk_test_123", () => ({}) as never),
+  );
 });
 
 test("subscription eligibility allows only active and trialing statuses", () => {

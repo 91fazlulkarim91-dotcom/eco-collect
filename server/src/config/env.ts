@@ -109,6 +109,29 @@ if (!result.success) {
   throw new Error(`Invalid environment configuration: ${issues}`);
 }
 
+if (!result.data.STRIPE_SECRET_KEY) {
+  console.warn(
+    "Stripe configuration missing: set STRIPE_SECRET_KEY in the backend Production environment.",
+  );
+}
+if (result.data.NODE_ENV === "production") {
+  if (!result.data.STRIPE_WEBHOOK_SECRET) {
+    console.warn(
+      "Stripe webhook configuration missing: set STRIPE_WEBHOOK_SECRET in the backend Production environment.",
+    );
+  }
+  if (!result.data.STRIPE_PRICE_ID_MONTHLY) {
+    console.warn(
+      "Stripe monthly price configuration missing: set STRIPE_PRICE_ID_MONTHLY in the backend Production environment.",
+    );
+  }
+  if (!result.data.STRIPE_PRICE_ID_YEARLY) {
+    console.warn(
+      "Stripe yearly price configuration missing: set STRIPE_PRICE_ID_YEARLY in the backend Production environment.",
+    );
+  }
+}
+
 export const env = {
   nodeEnv: result.data.NODE_ENV,
   port: result.data.PORT,

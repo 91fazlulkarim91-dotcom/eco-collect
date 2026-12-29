@@ -4,17 +4,16 @@ import express, { type Express, type RequestHandler } from "express";
 let appPromise: Promise<Express> | undefined;
 
 async function initializeApp(): Promise<Express> {
-  const [{ connectDatabase }, { createApp }, { createAuth }, mongooseModule] =
+  const [{ connectDatabase }, { createApp }, { createAuth }] =
     await Promise.all([
       import("./config/database.js"),
       import("./app.js"),
       import("./modules/auth/auth.js"),
-      import("mongoose"),
     ]);
 
   const database = await connectDatabase();
-  const auth = createAuth(database, mongooseModule.default.connection.getClient());
-  return createApp(auth);
+  const auth = createAuth(database, database.client);
+  return createApp(auth, database);
 }
 
 function getApp(): Promise<Express> {
