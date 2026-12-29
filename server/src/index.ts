@@ -38,7 +38,7 @@ app.use(
   cors({
     origin(origin, callback) {
       if (
-        origin === "https://eco-collect-one.vercel.app" ||
+        origin === "https://eco-collect-odby.vercel.app" ||
         (origin !== undefined &&
           /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(origin))
       ) {
@@ -49,6 +49,9 @@ app.use(
       callback(null, false);
     },
     credentials: true,
+    methods: ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-XSRF-Token", "Accept"],
+    optionsSuccessStatus: 204,
   }),
 );
 

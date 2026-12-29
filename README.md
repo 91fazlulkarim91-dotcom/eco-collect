@@ -83,7 +83,7 @@ For production, build first, then run `npm run start:client` and
 
 | Variable | Purpose |
 | --- | --- |
-| `NEXT_PUBLIC_APP_URL` | Public base URL of the client; production: `https://eco-collect-one.vercel.app` |
+| `NEXT_PUBLIC_APP_URL` | Public base URL of the client; production: `https://eco-collect-odby.vercel.app` |
 | `NEXT_PUBLIC_API_URL` | Public API base URL ending in `/api`; production: `https://eco-collect-o1oh.vercel.app/api` |
 | `NEXT_PUBLIC_CONTACT_EMAIL` | Optional public organization email |
 | `NEXT_PUBLIC_CONTACT_PHONE` | Optional public organization phone |

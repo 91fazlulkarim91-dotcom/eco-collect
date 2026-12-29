@@ -33,7 +33,15 @@ export function createApp(auth: BetterAuthInstance) {
   const app = express();
 
   app.use(helmet());
-  app.use(cors({ origin: env.clientOrigin, credentials: true }));
+  app.use(
+    cors({
+      origin: env.clientOrigin,
+      credentials: true,
+      methods: ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+      allowedHeaders: ["Content-Type", "Authorization", "X-XSRF-Token", "Accept"],
+      optionsSuccessStatus: 204,
+    }),
+  );
 
   app.get("/", (_request, response) => {
     response.json({
