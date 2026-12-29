@@ -128,6 +128,12 @@ export function createAuth(database: Db, client: MongoClient) {
     },
     plugins: [
       jwt({
+        // Use a new key encrypted with the current secret and retain old
+        // EdDSA public keys so already-issued tokens remain verifiable.
+        jwks: {
+          keyPairConfig: { alg: "ES256" },
+          keyPairConfigs: [{ alg: "EdDSA", crv: "Ed25519" }],
+        },
         jwt: {
           issuer: env.betterAuthUrl,
           audience: env.jwtAudience,

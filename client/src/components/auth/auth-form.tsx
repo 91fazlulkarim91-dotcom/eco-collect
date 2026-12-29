@@ -86,7 +86,9 @@ function AuthForm({ mode }: AuthFormProps) {
     }
   }
 
-  if (sessionPending || (sessionUserId && verifiedSessionUserId !== sessionUserId)) {
+  // Keep the public registration form visible while the shared session query
+  // runs. Only wait for role verification when a signed-in user is detected.
+  if (sessionUserId && verifiedSessionUserId !== sessionUserId) {
     return (
       <Card className="w-full max-w-md">
         <CardContent className="grid min-h-48 place-items-center text-sm text-muted-foreground">

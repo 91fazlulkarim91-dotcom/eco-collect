@@ -24,7 +24,9 @@ const currentUserResponseSchema = z.object({
 export type UserRole = z.infer<typeof userRoleSchema>;
 export type CurrentUser = z.infer<typeof currentUserResponseSchema>["data"];
 
-export async function fetchAuthenticatedUser(): Promise<CurrentUser> {
+let authenticatedUserRequest: Promise<CurrentUser> | undefined;
+
+async function requestAuthenticatedUser(): Promise<CurrentUser> {
   const tokenResponse = await fetch(`${authBaseUrl}/api/auth/token`, {
     credentials: "include",
     cache: "no-store",
@@ -45,4 +47,16 @@ export async function fetchAuthenticatedUser(): Promise<CurrentUser> {
   }
 
   return currentUserResponseSchema.parse(await userResponse.json()).data;
+}
+
+export function fetchAuthenticatedUser(): Promise<CurrentUser> {
+  if (authenticatedUserRequest) return authenticatedUserRequest;
+
+  const request = requestAuthenticatedUser();
+  authenticatedUserRequest = request;
+  void request.finally(() => {
+    if (authenticatedUserRequest === request) authenticatedUserRequest = undefined;
+  }).catch(() => undefined);
+
+  return request;
 }

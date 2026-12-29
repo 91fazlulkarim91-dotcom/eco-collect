@@ -1,3 +1,4 @@
+import cors from "cors";
 import express, { type Express, type RequestHandler } from "express";
 
 let appPromise: Promise<Express> | undefined;
@@ -30,6 +31,27 @@ function getApp(): Promise<Express> {
 }
 
 const app = express();
+
+// This is the outermost middleware for the Vercel function. Keep it ahead of
+// lazy database/auth initialization so preflight and initialization failures
+// receive the same CORS headers as responses from the fully initialized app.
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (
+        origin === "https://eco-collect-one.vercel.app" ||
+        (origin !== undefined &&
+          /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(origin))
+      ) {
+        callback(null, origin);
+        return;
+      }
+
+      callback(null, false);
+    },
+    credentials: true,
+  }),
+);
 
 app.get("/", (_request, response) => {
   response.json({
