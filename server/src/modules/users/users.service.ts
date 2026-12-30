@@ -310,10 +310,19 @@ export async function provisionUser(
       await internalAdapter.deleteAccounts(createdUser.id);
       await internalAdapter.deleteUser(createdUser.id);
     } catch (cleanupError) {
-      console.error(
-        "Failed to clean up a partially provisioned account:",
-        cleanupError,
-      );
+      const errorCode =
+        typeof cleanupError === "object" &&
+        cleanupError !== null &&
+        "code" in cleanupError
+          ? String(cleanupError.code)
+          : undefined;
+      console.error("Failed to clean up a partially provisioned account:", {
+        name:
+          cleanupError instanceof Error
+            ? cleanupError.name
+            : "UnknownError",
+        ...(errorCode ? { code: errorCode } : {}),
+      });
     }
 
     throw error;

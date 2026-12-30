@@ -10,26 +10,30 @@ import type { UserRole } from "../modules/users/user-role.js";
 
 const accountSchema = z.object({
   name: z.string().trim().min(2).max(100),
-  email: z.string().trim().pipe(z.email()).transform((email) => email.toLowerCase()),
+  email: z
+    .string()
+    .trim()
+    .pipe(z.email())
+    .transform((email) => email.toLowerCase())
+    .refine(
+      (email) => email.endsWith("@gmail.com"),
+      "Demo account email must be a valid Gmail address.",
+    ),
   password: z.string().min(12).max(128),
   phone: z.string().trim().min(7).max(30),
 });
 
+const DEMO_SEED_PHONE = "DEMO-SEED-0001";
+
 const demoInputSchema = z.object({
   DEMO_ENV_ENABLED: z.literal("true"),
   DEMO_ENVIRONMENT: z.literal("demo"),
-  DEMO_ADMIN_NAME: accountSchema.shape.name,
   DEMO_ADMIN_EMAIL: accountSchema.shape.email,
   DEMO_ADMIN_PASSWORD: accountSchema.shape.password,
-  DEMO_ADMIN_PHONE: accountSchema.shape.phone,
-  DEMO_OPERATOR_NAME: accountSchema.shape.name,
   DEMO_OPERATOR_EMAIL: accountSchema.shape.email,
   DEMO_OPERATOR_PASSWORD: accountSchema.shape.password,
-  DEMO_OPERATOR_PHONE: accountSchema.shape.phone,
-  DEMO_CUSTOMER_NAME: accountSchema.shape.name,
   DEMO_CUSTOMER_EMAIL: accountSchema.shape.email,
   DEMO_CUSTOMER_PASSWORD: accountSchema.shape.password,
-  DEMO_CUSTOMER_PHONE: accountSchema.shape.phone,
 });
 
 export type DemoAccountInput = z.infer<typeof accountSchema>;
@@ -39,7 +43,9 @@ export type DemoAccountAction = "create" | "repair" | "conflict";
 export function parseDemoInput(environment: NodeJS.ProcessEnv): DemoSeedInput {
   const result = demoInputSchema.safeParse(environment);
   if (!result.success) {
-    const fields = result.error.issues.map((issue) => issue.path.join(".")).join(", ");
+    const fields = result.error.issues
+      .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
+      .join(", ");
     throw new Error(
       `Demo account configuration is invalid or disabled. Set DEMO_ENV_ENABLED=true and DEMO_ENVIRONMENT=demo, then configure all DEMO_* credentials. Invalid/missing fields: ${fields}`,
     );
@@ -55,7 +61,7 @@ export function decideDemoAccountAction(
   return "conflict";
 }
 
-function demoAccounts(input: DemoSeedInput): Array<{
+export function demoAccounts(input: DemoSeedInput): Array<{
   role: UserRole;
   account: DemoAccountInput;
 }> {
@@ -63,28 +69,28 @@ function demoAccounts(input: DemoSeedInput): Array<{
     {
       role: "ADMIN",
       account: {
-        name: input.DEMO_ADMIN_NAME,
+        name: "Admin Demo",
         email: input.DEMO_ADMIN_EMAIL,
         password: input.DEMO_ADMIN_PASSWORD,
-        phone: input.DEMO_ADMIN_PHONE,
+        phone: DEMO_SEED_PHONE,
       },
     },
     {
       role: "OPERATOR",
       account: {
-        name: input.DEMO_OPERATOR_NAME,
+        name: "Operator Demo",
         email: input.DEMO_OPERATOR_EMAIL,
         password: input.DEMO_OPERATOR_PASSWORD,
-        phone: input.DEMO_OPERATOR_PHONE,
+        phone: DEMO_SEED_PHONE,
       },
     },
     {
       role: "CUSTOMER",
       account: {
-        name: input.DEMO_CUSTOMER_NAME,
+        name: "Customer Demo",
         email: input.DEMO_CUSTOMER_EMAIL,
         password: input.DEMO_CUSTOMER_PASSWORD,
-        phone: input.DEMO_CUSTOMER_PHONE,
+        phone: DEMO_SEED_PHONE,
       },
     },
   ];
@@ -102,7 +108,7 @@ async function createDemoAccount(
       ({ user: createdUser } = await auth.api.signUpEmail({ body: account }));
     } catch (error) {
       if (error instanceof APIError && error.statusCode === 422) {
-        throw new Error(`Demo CUSTOMER email already exists: ${account.email}`, {
+        throw new Error("Demo CUSTOMER email already exists.", {
           cause: error,
         });
       }
@@ -160,18 +166,18 @@ export async function seedDemoAccounts(): Promise<void> {
 
     if (action === "conflict") {
       throw new Error(
-        `Demo ${role} email already belongs to an existing unmarked account: ${account.email}. Remove or change DEMO_${role}_EMAIL; do not overwrite existing users.`,
+        `Demo ${role} email already belongs to an existing unmarked account. Change DEMO_${role}_EMAIL; do not overwrite existing users.`,
       );
     }
 
     if (action === "create") {
       await createDemoAccount(auth, role, account);
-      console.info(`Demo ${role} account created for ${account.email}.`);
+      console.info(`Demo ${role} account created.`);
       continue;
     }
 
     await repairDemoAccount(auth, existing!.id, role, account.password);
-    console.info(`Demo ${role} account repaired for ${account.email}.`);
+    console.info(`Demo ${role} account repaired.`);
   }
 }
 
@@ -179,7 +185,14 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   void seedDemoAccounts()
     .then(() => mongoose.disconnect())
     .catch(async (error: unknown) => {
-      console.error("Demo account setup failed:", error);
+      const errorCode =
+        typeof error === "object" && error !== null && "code" in error
+          ? String(error.code)
+          : undefined;
+      console.error("Demo account setup failed:", {
+        name: error instanceof Error ? error.name : "UnknownError",
+        ...(errorCode ? { code: errorCode } : {}),
+      });
       await mongoose.disconnect();
       process.exitCode = 1;
     });
