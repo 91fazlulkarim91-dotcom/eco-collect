@@ -12,14 +12,8 @@ test("role selection routes preserve existing login/register flows", () => {
   assert.equal(buildRoleAuthRoute("login", "OPERATOR"), "/login?role=OPERATOR");
   assert.equal(buildRoleAuthRoute("login", "ADMIN"), "/login?role=ADMIN");
   assert.equal(buildRoleAuthRoute("register", "CUSTOMER"), "/register?role=CUSTOMER");
-  assert.equal(
-    buildRoleAuthRoute("register", "OPERATOR"),
-    "/login?role=OPERATOR&notice=registration-disabled",
-  );
-  assert.equal(
-    buildRoleAuthRoute("register", "ADMIN"),
-    "/login?role=ADMIN&notice=registration-disabled",
-  );
+  assert.equal(buildRoleAuthRoute("register", "OPERATOR"), "/register?role=OPERATOR");
+  assert.equal(buildRoleAuthRoute("register", "ADMIN"), "/register?role=ADMIN");
 });
 
 test("role dashboard redirects map to actual database roles", () => {

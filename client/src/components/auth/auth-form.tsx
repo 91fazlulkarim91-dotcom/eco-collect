@@ -24,7 +24,9 @@ type AuthFormProps = {
 
 function AuthForm({ mode }: AuthFormProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
   const router = useRouter();
   const searchParams = useSearchParams();
   const selectedRole = parseAuthRole(searchParams.get("role"));
@@ -68,15 +70,21 @@ function AuthForm({ mode }: AuthFormProps) {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setErrorMessage("");
+    setSuccessMessage("");
     setIsSubmitting(true);
 
     const formData = new FormData(event.currentTarget);
     const name = String(formData.get("name") ?? "").trim();
     const email = String(formData.get("email") ?? "").trim();
     const password = String(formData.get("password") ?? "");
+    const passwordConfirmation = String(formData.get("confirmPassword") ?? "");
     const phone = String(formData.get("phone") ?? "").trim();
 
     try {
+      if (isRegister && password !== passwordConfirmation) {
+        setErrorMessage("Passwords do not match.");
+        return;
+      }
       const result = isRegister
         ? await authClient.signUp.email({
             name,
@@ -104,6 +112,10 @@ function AuthForm({ mode }: AuthFormProps) {
             "This account does not match the selected role.",
         );
         return;
+      }
+      if (isRegister) {
+        setSuccessMessage("Account created successfully. Redirecting…");
+        await new Promise((resolve) => window.setTimeout(resolve, 700));
       }
       router.replace(roleDashboardPaths[currentUser.role]);
       router.refresh();
@@ -212,6 +224,18 @@ function AuthForm({ mode }: AuthFormProps) {
           ) : null}
           {isRegister ? (
             <FormField
+              label="Confirm password"
+              name="confirmPassword"
+              type="password"
+              autoComplete="new-password"
+              minLength={12}
+              required
+              value={confirmPassword}
+              onChange={(event) => setConfirmPassword(event.target.value)}
+            />
+          ) : null}
+          {isRegister ? (
+            <FormField
               label="Phone number"
               name="phone"
               type="tel"
@@ -242,6 +266,11 @@ function AuthForm({ mode }: AuthFormProps) {
               className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-sm text-red-800"
             >
               {errorMessage}
+            </p>
+          ) : null}
+          {successMessage ? (
+            <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-sm text-emerald-800">
+              {successMessage}
             </p>
           ) : null}
           <Button type="submit" className="mt-1 w-full" disabled={isSubmitting}>

@@ -18,10 +18,7 @@ export function buildRoleAuthRoute(entry: AuthEntry, role: AuthRole): string {
   if (entry === "login") {
     return `/login?role=${role}`;
   }
-  if (role === "CUSTOMER") {
-    return `/register?role=CUSTOMER`;
-  }
-  return `/login?role=${role}&notice=registration-disabled`;
+  return `/register?role=${role}`;
 }
 
 export function getRoleMismatchMessage(

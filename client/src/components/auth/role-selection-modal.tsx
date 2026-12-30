@@ -45,10 +45,10 @@ function RoleSelectionModal({
   const router = useRouter();
   const [navigatingRole, setNavigatingRole] = useState<AuthRole | null>(null);
 
-  function handleRole(role: AuthRole) {
+  function handleRole(role: AuthRole, action: AuthEntry) {
     setNavigatingRole(role);
     onOpenChange(false);
-    router.push(buildRoleAuthRoute(entry, role));
+    router.push(buildRoleAuthRoute(action, role));
   }
 
   return (
@@ -64,13 +64,9 @@ function RoleSelectionModal({
     >
       <div className="grid gap-3 sm:grid-cols-3">
         {roleOptions.map(({ role, label, description, icon: Icon }) => (
-          <button
+          <div
             key={role}
-            type="button"
-            disabled={navigatingRole !== null}
-            onClick={() => handleRole(role)}
-            aria-label={`${entry === "login" ? "Sign in" : "Continue"} as ${label}`}
-            className="group grid min-h-40 gap-3 rounded-2xl border border-border bg-background p-4 text-left transition hover:-translate-y-0.5 hover:border-primary/40 hover:bg-secondary/40 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring/20 disabled:pointer-events-none disabled:opacity-60"
+            className="group grid min-h-40 gap-3 rounded-2xl border border-border bg-background p-4 text-left transition hover:-translate-y-0.5 hover:border-primary/40 hover:bg-secondary/40"
           >
             <span className="grid size-11 place-items-center rounded-xl bg-secondary text-primary transition group-hover:bg-primary group-hover:text-primary-foreground">
               <Icon aria-hidden="true" className="size-5" />
@@ -81,16 +77,29 @@ function RoleSelectionModal({
                 {description}
               </span>
             </span>
-            <span className="mt-auto text-xs font-semibold text-primary">
-              {navigatingRole === role
-                ? "Opening…"
-                : entry === "login"
-                  ? "Sign in"
-                  : role === "CUSTOMER"
-                    ? "Register"
-                    : "Sign in"}
-            </span>
-          </button>
+            <div className="mt-auto grid gap-2">
+              {role !== "ADMIN" ? (
+                <button
+                  type="button"
+                  disabled={navigatingRole !== null}
+                  onClick={() => handleRole(role, "register")}
+                  aria-label={`Register as ${label}`}
+                  className="inline-flex min-h-9 items-center justify-center rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring/20 disabled:pointer-events-none disabled:opacity-60"
+                >
+                  {navigatingRole === role ? "Opening…" : "Register"}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                disabled={navigatingRole !== null}
+                onClick={() => handleRole(role, "login")}
+                aria-label={`Sign in as ${label}`}
+                className="inline-flex min-h-9 items-center justify-center rounded-lg border border-border bg-card px-3 text-xs font-semibold text-primary transition hover:border-primary/40 hover:bg-secondary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring/20 disabled:pointer-events-none disabled:opacity-60"
+              >
+                {navigatingRole === role ? "Opening…" : "Sign in"}
+              </button>
+            </div>
+          </div>
         ))}
       </div>
     </Modal>
