@@ -17,7 +17,9 @@ import { usePathname, useRouter } from "next/navigation";
 
 import { authClient } from "@/lib/auth-client";
 import { fetchAuthenticatedUser, roleDashboardPaths, type UserRole } from "@/lib/auth-redirect";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
+import { RoleSelectionModal } from "@/components/auth/role-selection-modal";
+import type { AuthEntry } from "@/lib/auth-role";
 import { cn } from "@/lib/utils";
 
 const links = [
@@ -160,6 +162,7 @@ function NavigationLinks({
 function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [authError, setAuthError] = useState("");
+  const [roleModalEntry, setRoleModalEntry] = useState<AuthEntry | null>(null);
 
   const router = useRouter();
   const reduceMotion = useReducedMotion();
@@ -213,6 +216,11 @@ function Navbar() {
     setMenuOpen(false);
   }
 
+  function openRoleModal(entry: AuthEntry) {
+    setMenuOpen(false);
+    setRoleModalEntry(entry);
+  }
+
   return (
     <header className="sticky top-0 z-40 border-b border-border/80 bg-background/95 backdrop-blur-xl">
       <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
@@ -247,14 +255,14 @@ function Navbar() {
             />
           ) : (
             <>
-              <ButtonLink href="/login" variant="ghost" size="sm">
+              <Button type="button" variant="ghost" size="sm" onClick={() => openRoleModal("login")}>
                 Login
-              </ButtonLink>
+              </Button>
 
-              <ButtonLink href="/register" size="sm">
+              <Button type="button" size="sm" onClick={() => openRoleModal("register")}>
                 Register
                 <ArrowUpRight aria-hidden="true" />
-              </ButtonLink>
+              </Button>
             </>
           )}
         </div>
@@ -344,26 +352,33 @@ function Navbar() {
                 </>
               ) : (
                 <div className="grid grid-cols-2 gap-2 pt-2">
-                  <ButtonLink
-                    href="/login"
+                  <Button
+                    type="button"
                     variant="outline"
-                    onClick={closeMenu}
+                    onClick={() => openRoleModal("login")}
                   >
                     Login
-                  </ButtonLink>
+                  </Button>
 
-                  <ButtonLink
-                    href="/register"
-                    onClick={closeMenu}
+                  <Button
+                    type="button"
+                    onClick={() => openRoleModal("register")}
                   >
                     Register
-                  </ButtonLink>
+                  </Button>
                 </div>
               )}
             </div>
           </motion.nav>
         ) : null}
       </AnimatePresence>
+      <RoleSelectionModal
+        open={roleModalEntry !== null}
+        onOpenChange={(open) => {
+          if (!open) setRoleModalEntry(null);
+        }}
+        entry={roleModalEntry ?? "login"}
+      />
     </header>
   );
 }

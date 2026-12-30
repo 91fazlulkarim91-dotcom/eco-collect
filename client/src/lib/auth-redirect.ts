@@ -1,13 +1,14 @@
 import { z } from "zod";
 import { apiBaseUrl, authBaseUrl } from "@/lib/auth-client";
+import { getRoleDashboardPath } from "@/lib/auth-role";
 
 export const userRoles = ["ADMIN", "OPERATOR", "CUSTOMER"] as const;
 export const userRoleSchema = z.enum(userRoles);
 
 export const roleDashboardPaths = {
-  ADMIN: "/admin/dashboard",
-  OPERATOR: "/operator/dashboard",
-  CUSTOMER: "/dashboard",
+  ADMIN: getRoleDashboardPath("ADMIN"),
+  OPERATOR: getRoleDashboardPath("OPERATOR"),
+  CUSTOMER: getRoleDashboardPath("CUSTOMER"),
 } as const;
 
 const jwtResponseSchema = z.object({

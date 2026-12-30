@@ -4,6 +4,7 @@ import { ArrowRight, Globe2, Leaf, LoaderCircle } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
+import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FormField } from "@/components/ui/input";
@@ -12,6 +13,10 @@ import {
   fetchAuthenticatedUser,
   roleDashboardPaths,
 } from "@/lib/auth-redirect";
+import {
+  getRoleMismatchMessage,
+  parseAuthRole,
+} from "@/lib/auth-role";
 
 type AuthFormProps = {
   mode: "login" | "register";
@@ -21,18 +26,35 @@ function AuthForm({ mode }: AuthFormProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const selectedRole = parseAuthRole(searchParams.get("role"));
+  const invalidSelectedRole = searchParams.get("role") && !selectedRole;
+  const registrationDisabledNotice =
+    searchParams.get("notice") === "registration-disabled";
   const { data: session, isPending: sessionPending } = authClient.useSession();
   const [verifiedSessionUserId, setVerifiedSessionUserId] = useState("");
   const isRegister = mode === "register";
   const sessionUserId = session?.user.id;
 
   useEffect(() => {
+    if (invalidSelectedRole) {
+      if (sessionUserId) void authClient.signOut();
+      return;
+    }
     if (sessionPending || !sessionUserId) return;
     let active = true;
     void fetchAuthenticatedUser()
       .then((currentUser) => {
         if (!active) return;
         setVerifiedSessionUserId(sessionUserId);
+        if (selectedRole && currentUser.role !== selectedRole) {
+          void authClient.signOut();
+          setErrorMessage(
+            getRoleMismatchMessage(currentUser.role, selectedRole) ??
+              "This account does not match the selected role.",
+          );
+          return;
+        }
         router.replace(roleDashboardPaths[currentUser.role]);
       })
       .catch(() => {
@@ -41,7 +63,7 @@ function AuthForm({ mode }: AuthFormProps) {
     return () => {
       active = false;
     };
-  }, [router, sessionPending, sessionUserId]);
+  }, [invalidSelectedRole, router, selectedRole, sessionPending, sessionUserId]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -75,6 +97,14 @@ function AuthForm({ mode }: AuthFormProps) {
       }
 
       const currentUser = await fetchAuthenticatedUser();
+      if (selectedRole && currentUser.role !== selectedRole) {
+        await authClient.signOut();
+        setErrorMessage(
+          getRoleMismatchMessage(currentUser.role, selectedRole) ??
+            "This account does not match the selected role.",
+        );
+        return;
+      }
       router.replace(roleDashboardPaths[currentUser.role]);
       router.refresh();
     } catch {
@@ -98,6 +128,35 @@ function AuthForm({ mode }: AuthFormProps) {
     );
   }
 
+  if (isRegister && selectedRole && selectedRole !== "CUSTOMER") {
+    return (
+      <Card className="w-full max-w-md">
+        <CardHeader>
+          <CardTitle>Authorized account required</CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-4 text-sm text-muted-foreground">
+          <p>
+            {selectedRole} accounts are not publicly registerable. Use an authorized account to sign in.
+          </p>
+          <Link href={`/login?role=${selectedRole}`} className="font-semibold text-primary hover:underline">
+            Sign in as {selectedRole.toLowerCase()}
+          </Link>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (invalidSelectedRole) {
+    return (
+      <Card className="w-full max-w-md">
+        <CardHeader><CardTitle>Invalid account role</CardTitle></CardHeader>
+        <CardContent className="text-sm text-muted-foreground">
+          The selected role is invalid. Return to the navbar and choose Customer, Operator, or Admin.
+        </CardContent>
+      </Card>
+    );
+  }
+
   async function handleGoogleSignIn() {
     setErrorMessage("");
     setIsSubmitting(true);
@@ -105,7 +164,9 @@ function AuthForm({ mode }: AuthFormProps) {
     try {
       const result = await authClient.signIn.social({
         provider: "google",
-        callbackURL: "/auth/callback",
+        callbackURL: selectedRole
+          ? `/auth/callback?role=${selectedRole}`
+          : "/auth/callback",
       });
 
       if (result.error) {
@@ -128,10 +189,12 @@ function AuthForm({ mode }: AuthFormProps) {
           EcoCollect
         </p>
         <CardTitle className="text-2xl">
-          {isRegister ? "Join your community" : "Welcome back"}
+          {selectedRole ? `${selectedRole.toLowerCase()} ${isRegister ? "registration" : "login"}` : isRegister ? "Join your community" : "Welcome back"}
         </CardTitle>
         <p className="text-sm leading-relaxed text-muted-foreground">
-          {isRegister
+          {registrationDisabledNotice
+            ? "Operator and Admin accounts are not publicly registerable. Sign in with an authorized account."
+            : isRegister
             ? "Create an account to get started with EcoCollect."
             : "Sign in to continue to your EcoCollect account."}
         </p>

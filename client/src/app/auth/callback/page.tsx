@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { AuthRedirect } from "@/components/auth/auth-redirect";
 import { PublicLayout } from "@/components/public/public-layout";
 
@@ -11,7 +12,9 @@ export default function AuthCallbackPage() {
   return (
     <PublicLayout>
       <main>
-        <AuthRedirect />
+        <Suspense fallback={<div className="grid min-h-[45vh] place-items-center text-sm text-muted-foreground">Completing secure sign-in…</div>}>
+          <AuthRedirect />
+        </Suspense>
       </main>
     </PublicLayout>
   );

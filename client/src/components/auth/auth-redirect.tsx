@@ -1,16 +1,25 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { ButtonLink } from "@/components/ui/button";
 import {
   fetchAuthenticatedUser,
   roleDashboardPaths,
 } from "@/lib/auth-redirect";
+import {
+  getRoleMismatchMessage,
+  parseAuthRole,
+} from "@/lib/auth-role";
 import { useRouter } from "next/navigation";
+import { authClient } from "@/lib/auth-client";
 
 function AuthRedirect() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const selectedRole = parseAuthRole(searchParams.get("role"));
   const [failed, setFailed] = useState(false);
+  const [failureMessage, setFailureMessage] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -18,6 +27,15 @@ function AuthRedirect() {
     fetchAuthenticatedUser()
       .then((user) => {
         if (active) {
+          if (selectedRole && user.role !== selectedRole) {
+            void authClient.signOut();
+            setFailureMessage(
+              getRoleMismatchMessage(user.role, selectedRole) ??
+                "This account does not match the selected role.",
+            );
+            setFailed(true);
+            return;
+          }
           router.replace(roleDashboardPaths[user.role]);
         }
       })
@@ -30,7 +48,7 @@ function AuthRedirect() {
     return () => {
       active = false;
     };
-  }, [router]);
+  }, [router, selectedRole]);
 
   if (failed) {
     return (
@@ -38,7 +56,7 @@ function AuthRedirect() {
         <div className="max-w-md text-center">
           <h1 className="text-xl font-semibold">Sign-in could not be verified</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Please return to login and try again.
+            {failureMessage || "Please return to login and try again."}
           </p>
           <ButtonLink href="/login" className="mt-5">
             Return to login
