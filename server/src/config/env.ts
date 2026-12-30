@@ -7,7 +7,15 @@ const environmentSchema = z.object({
   CLIENT_ORIGIN: z
     .string()
     .url()
-    .refine((value) => new URL(value).origin === value, "must be an origin without a path"),
+    .refine((value) => {
+      const url = new URL(value);
+      return (
+        (url.protocol === "http:" || url.protocol === "https:") &&
+        url.origin === value &&
+        url.username === "" &&
+        url.password === ""
+      );
+    }, "must be a valid HTTP/HTTPS origin without a path, query, hash, credentials, or trailing slash"),
   MONGODB_URI: z
     .string()
     .min(1)
