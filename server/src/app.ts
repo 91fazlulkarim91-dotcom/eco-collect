@@ -71,6 +71,7 @@ export function createApp(auth: BetterAuthInstance, database: Db) {
       env.stripeWebhookSecret,
       env.stripePriceIdMonthly,
       env.stripePriceIdYearly,
+      database.databaseName,
     );
     response.status(connected ? 200 : 503).json(diagnostic);
   });

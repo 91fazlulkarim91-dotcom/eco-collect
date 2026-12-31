@@ -31,6 +31,7 @@ test("health diagnostics distinguish missing, test, live, and database failure",
     webhookConfigured: false,
     monthlyPriceConfigured: false,
     yearlyPriceConfigured: false,
+    databaseName: "UNKNOWN",
   });
   assert.deepEqual(buildHealthDiagnostic(
     true,
@@ -46,6 +47,7 @@ test("health diagnostics distinguish missing, test, live, and database failure",
     webhookConfigured: true,
     monthlyPriceConfigured: true,
     yearlyPriceConfigured: true,
+    databaseName: "UNKNOWN",
   });
   assert.equal(getStripeMode("sk_live_123"), "live");
   assert.equal(getStripeMode("rk_test_123"), "test");

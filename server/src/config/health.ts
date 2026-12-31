@@ -8,6 +8,7 @@ export interface HealthDiagnostic {
   webhookConfigured: boolean;
   monthlyPriceConfigured: boolean;
   yearlyPriceConfigured: boolean;
+  databaseName: string;
 }
 
 export function getStripeMode(secretKey?: string): HealthDiagnostic["stripeMode"] {
@@ -23,6 +24,7 @@ export function buildHealthDiagnostic(
   webhookSecret?: string,
   monthlyPriceId?: string,
   yearlyPriceId?: string,
+  databaseName = "UNKNOWN",
 ): HealthDiagnostic {
   return {
     status: databaseConnected ? "ok" : "unavailable",
@@ -32,6 +34,7 @@ export function buildHealthDiagnostic(
     webhookConfigured: Boolean(webhookSecret),
     monthlyPriceConfigured: Boolean(monthlyPriceId),
     yearlyPriceConfigured: Boolean(yearlyPriceId),
+    databaseName,
   };
 }
 

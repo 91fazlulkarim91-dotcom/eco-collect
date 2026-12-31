@@ -23,6 +23,9 @@ const environmentSchema = z.object({
       (value) => value.startsWith("mongodb://") || value.startsWith("mongodb+srv://"),
       "must be a mongodb:// or mongodb+srv:// URI",
     ),
+  MONGODB_DB_NAME: z
+    .literal("ecocollect_user")
+    .default("ecocollect_user"),
   BETTER_AUTH_URL: z.string().url(),
   BETTER_AUTH_SECRET: z.string().min(32),
   GOOGLE_CLIENT_ID: z.string().trim().optional().transform((value) => value || undefined),
@@ -145,6 +148,7 @@ export const env = {
   port: result.data.PORT,
   clientOrigin: result.data.CLIENT_ORIGIN,
   mongoUri: result.data.MONGODB_URI,
+  mongoDbName: result.data.MONGODB_DB_NAME,
   betterAuthUrl: result.data.BETTER_AUTH_URL,
   betterAuthSecret: result.data.BETTER_AUTH_SECRET,
   googleClientId: result.data.GOOGLE_CLIENT_ID,

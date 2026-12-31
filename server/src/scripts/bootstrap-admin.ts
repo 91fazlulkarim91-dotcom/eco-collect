@@ -35,7 +35,7 @@ async function bootstrapAdmin(): Promise<void> {
   }
 
   const database = await connectDatabase();
-  const auth = createAuth(database, mongoose.connection.getClient());
+  const auth = createAuth(database, database.client);
   const lockId = "initial-admin";
   const runId = randomUUID();
   const locks = database.collection<BootstrapLock>("ecocollect_setup_locks");

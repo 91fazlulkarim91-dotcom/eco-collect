@@ -39,6 +39,7 @@ database or authentication provider.
 | `PORT` | No | HTTP port from 1–65535; defaults to `4000`. |
 | `CLIENT_ORIGIN` | Yes | Exact trusted origin allowed by CORS and Better Auth, for example `http://localhost:3000`. Use the deployed client origin in production. |
 | `MONGODB_URI` | Yes | Atlas connection URI beginning with `mongodb+srv://` or `mongodb://`. Keep Atlas credentials in this ignored `.env` file. |
+| `MONGODB_DB_NAME` | No | Explicit database name. Must be `ecocollect_user`; defaults to `ecocollect_user`. |
 | `BETTER_AUTH_URL` | Yes | Public base URL of this API, such as `http://localhost:4000`; use HTTPS in production. |
 | `BETTER_AUTH_SECRET` | Yes | Private Better Auth signing/encryption secret of at least 32 characters. Generate a unique value; do not commit it. |
 | `GOOGLE_CLIENT_ID` | No | OAuth client ID from Google Cloud. Configure with the matching secret to enable Google sign-in. |

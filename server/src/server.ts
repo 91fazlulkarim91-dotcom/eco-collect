@@ -6,7 +6,7 @@ import { createAuth } from "./modules/auth/auth.js";
 
 async function startServer(): Promise<void> {
   const database = await connectDatabase();
-  const auth = createAuth(database, mongoose.connection.getClient());
+  const auth = createAuth(database, database.client);
   const app = createApp(auth, database);
   const server = app.listen(env.port, () => {
     console.info(`EcoCollect API listening on http://localhost:${env.port}`);
